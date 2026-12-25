@@ -150,10 +150,12 @@ function pasoNuevos(dt){
 }
 function limpiarNuevos(){for(const q of [...ingenios])if(q.extra)quitarIngenio(q);for(const a of armas)a.ascua=0;capa.t=0;tabla.t=0;lunaT=reboteT=0;for(const f of frutasX)scene.remove(f.obj);for(const f of frutasX)frutas.splice(frutas.indexOf(f),1);frutasX.length=0;
   for(let i=armas.length-1;i>=0;i--){const a=armas[i];quitarHilos(a);soltarFoto(a);a.uno=a.rueda=null;quitarPolos(a);a.cargas=NUEVO[a.tipo]?.usos;a.agota=0;a.espera=0;if(a.extra){scene.remove(a.obj);a.obj.traverse(o=>o.geometry?.dispose());if(a.hilos){a.hilos.forEach(t=>scene.remove(t));scene.remove(a.bola);}armas.splice(i,1);}}}
+// Lo que se coloca en el Sandbox lleva nombre propio: así la copia de un auto puesto por alguien es el mismo auto para todos
+const grupoRed=D=>{if(D.h){const i=OBJ.findIndex(g=>g.h===D.h);if(i>=0)D.i=i;}};
 // Lo que hacen los demás con estos objetos
 function recibirObj(k,d,ali){
   const p=new V().fromArray(d.p),q=d.d&&new V().fromArray(d.d);
-  if(k==='foto'){if(d.D)crearCopia(d.D,p,d.an,false,R.eq,d.q&&new THREE.Quaternion().fromArray(d.q).normalize());}else if(k==='iman')efectoIman(p,q);else if(k==='goma')volarGoma(p,q,false);else if(k==='capa'){son('capa',p);for(let i=0;i<14;i++)fx({tp:5,p:p.clone().add(alAzar(.6)),c:'#8f7bff',s:.14,vida:.6});}
+  if(k==='foto'){if(d.D)grupoRed(d.D),crearCopia(d.D,p,d.an,false,R.eq,d.q&&new THREE.Quaternion().fromArray(d.q).normalize());}else if(k==='iman')efectoIman(p,q);else if(k==='goma')volarGoma(p,q,false);else if(k==='capa'){son('capa',p);for(let i=0;i<14;i++)fx({tp:5,p:p.clone().add(alAzar(.6)),c:'#8f7bff',s:.14,vida:.6});}
   else if(k==='dado')fortuna(d.n,p,false,R.eq);else if(k==='cambio'){const a=cabeza();teleportar(p);efectoDestello(a,p);avisar('¡'+nombreDe(R.id)+' te cambió de lugar!');}
 }
 // ===================================================================
@@ -481,7 +483,7 @@ function verRival(v,r=R){
   r.manos.forEach(h=>{for(const o of [h.g,h.brazo])o.visible=t;if(!t)h.hilo.visible=false;if(!t)armaDeR(h,0);});r.ve=t;
 }
 function entraR(id){let r=porId(id);if(r)return r;r=Rlibres.pop()||crearR(id);r.id=id;r.eq=partida.on?partida.j.get(id)?.eq??id:id;r.meta=null;Rs.push(r);return r;}
-function saleR(id){const i=Rs.findIndex(r=>r.id===id);if(i<0)return;const r=Rs[i];sueltaAjeno(r);r.meta=null;verRival(false,r);if(r.haz){r.haz.quitar();r.haz=null;}if(r.esD){r.esD.vivo=false;r.esD=null;}Rs.splice(i,1);Rlibres.push(r);if(partida.on)partida.j.delete(id);avisar(nombreDe(id)+' salió');son('cierra');}
+function saleR(id){const i=Rs.findIndex(r=>r.id===id);if(i<0)return;const r=Rs[i];sueltaAjeno(r);reponerDe(id);r.meta=null;verRival(false,r);if(r.haz){r.haz.quitar();r.haz=null;}if(r.esD){r.esD.vivo=false;r.esD=null;}Rs.splice(i,1);Rlibres.push(r);if(partida.on)partida.j.delete(id);avisar(nombreDe(id)+' salió');son('cierra');}
 function tocaRival(linea,limite){
   for(const r of rivales())if([0,.26,.46,.66].some(baja=>{const c=r.g.position.clone();c.y-=baja;const q=linea.closestPointToPoint(c,true,new V());return q.distanceTo(c)<(baja?.23:.18)&&q.distanceTo(linea.start)<=limite;})){R=r;return true;}
   return false;
@@ -565,8 +567,8 @@ function procesar(d,ali){
 // ===================================================================
 function usoDe(a){return a.ajeno!=null?'j':a.dueno?'m'+manos.indexOf(a.dueno):a.funda?'c'+a.funda:alas===a||manos.some(m=>m.guante===a)?'x':a.puesto?'g':'';}
 const enItem=(k,a,x={})=>enviar({t:'it',k,ep:epoca,id:a.nid,...x});
-const estadoItem=a=>({ti:Math.max(0,TIPOT.indexOf(a.tipo)),p:F3(a.obj.position.toArray()),q:F3(a.obj.quaternion.toArray()),v:F3(a.vel.toArray()),n:a.n,mg:a.mag?1:0,ca:a.cargas,qt:a.quieto?1:0,fl:a.flota?1:0});
-function nuevaEpoca(){puestas.length=rotos.length=0;if(!mando0())return;epoca=(epoca+1)%1e6;enviar({t:'it',k:'ep',ep:epoca});}
+const estadoItem=a=>({ti:Math.max(0,TIPOT.indexOf(a.tipo)),p:F3(a.obj.position.toArray()),q:F3(a.obj.quaternion.toArray()),v:F3(a.vel.toArray()),w:a.gv&&a.gv.lengthSq()>.01?F3(a.gv.toArray()):undefined,n:a.n,mg:a.mag?1:0,ca:a.cargas,qt:a.quieto?1:0,fl:a.flota?1:0});
+function nuevaEpoca(){vaciarObra();puestas.length=rotos.length=0;if(!mando0())return;epoca=(epoca+1)%1e6;enviar({t:'it',k:'ep',ep:epoca});}
 // Se gastó una fruta, un poder o un premio del mapa: desaparece para todos
 function gastado(o){if(con&&o.nid)enItem('o',o);}
 function pasoItems(dt){
@@ -574,7 +576,7 @@ function pasoItems(dt){
   for(const a of armas){
     if(a.ajeno!=null){a.obj.visible=false;continue;}if(!a.nid){a.nid=TOK+(++nItem);a.uso=undefined;}
     const u=usoDe(a);if(u!==a.uso){const antes=a.uso;a.uso=u;if(on)cambioItem(a,u,antes);}
-    if(a.sim&&!u){a.sim+=dt;if(a.quieto||a.flota||a.vel.lengthSq()<.04&&a.sim>1.4||a.sim>7){a.sim=0;if(on)enItem('r',a,{p:F3(a.obj.position.toArray()),q:F3(a.obj.quaternion.toArray())});}}
+    if(a.sim&&!u){a.sim+=dt;if(a.quieto||a.flota||a.du||a.sim>7){a.sim=0;if(on)enItem('r',a,{p:F3(a.obj.position.toArray()),q:F3(a.obj.quaternion.toArray())});}}
   }
   for(const f of frutasX)if(!f.nid){f.nid=TOK+(++nItem);if(on)enItem('n',f,{l:'f',p:F3(f.obj.position.toArray()),v:f.vuela&&F3(f.vuela.toArray())});}
   for(const d of dones)if(!d.nid){d.nid=TOK+(++nItem);if(on)enItem('n',d,{l:'d',c:d.k,p:F3(d.p.toArray()),co:d.color});}
@@ -587,7 +589,7 @@ function cambioItem(a,u,antes){
 }
 function pierdoItem(a){for(const m of manos){if(m.arma===a){soltarApoyo(a);a.re=null;m.arma=null;}if(m.guante===a){m.guante=null;soltarRed(m);}if(m.jala===a)m.jala=null;}if(alas===a)alas=false;a.dueno=null;a.funda=0;}
 function quedaAjeno(a,id,h){pierdoItem(a);a.ajeno=id;a.hm=h||'m0';a.uso='j';a.puesto=true;a.quieto=false;a.trae=0;a.sim=0;a.flota=false;a.obj.visible=false;a.obj.userData.tapa=false;}
-function quedaLibre(a){a.ajeno=null;a.puesto=false;a.funda=0;a.dueno=null;a.uso='';a.sim=0;a.obj.visible=true;a.quieto=false;a.cer=true;for(const h of a.obj.children)h.visible=true;}
+function quedaLibre(a){a.ajeno=null;a.puesto=false;a.funda=0;a.dueno=null;a.uso='';a.sim=0;a.obj.visible=true;a.quieto=false;a.du=0;a.cer=true;for(const h of a.obj.children)h.visible=true;}
 function itemDe(d){let a=armas.find(o=>o.nid===d.id);if(!a&&d.ti!==undefined){a=crearArma(TIPOT[d.ti],0,-60,0);a.nid=d.id;a.extra=true;a.trae=0;a.quieto=false;a.uso='';armas.push(a);}return a;}
 // Mano de otro jugador, con algo, al alcance de la mía
 function manoAjena(p){let r=null;for(const q of Rs){if(!q.meta||q.ve===false)continue;q.manos.forEach((h,i)=>{if(!h.tipo||!h.arma)return;const d=Math.min(h.g.position.distanceTo(p),h.arma.position.distanceTo(p));if(d>.36||r&&d>r.d)return;const l=armas.filter(a=>a.ajeno===q.id&&a.tipo===TIPOS[h.tipo-1]),a=l.find(a=>a.hm==='m'+i)||l[0];if(a)r={a,d,r:q};});}return r;}
@@ -601,8 +603,8 @@ function itemRed(d,de=R.id){
   if(k==='n'){const p=new V().fromArray(d.p);if(d.l==='f'){const f=frutaExtra(p);f.nid=d.id;if(d.v)f.vuela=new V().fromArray(d.v);}else if(!dones.some(o=>o.nid===d.id)){const o=crearDon(d.c,p,!!d.x||d.x===undefined);o.nid=d.id;if(o.di&&d.co!==undefined){o.color=d.co;o.di.pintar(NEON[d.co]);}}return;}
   const a=itemDe(d);if(!a)return;
   if(k==='t'){const u=usoDe(a);if(u&&u!=='j'&&u!=='g'){if(miId<de){enItem('t',a,{ti:TIPOT.indexOf(a.tipo),h:u});return;}avisar(nombreDe(de)+' lo agarró primero');son('error');}quedaAjeno(a,de,d.h);}
-  else if(k==='s'||k==='r'){const u=usoDe(a);if(u&&u!=='j'&&u!=='g'){if(k==='s')enItem('t',a,{ti:TIPOT.indexOf(a.tipo),h:u});return;}if(k==='r'){if(u)return;a.obj.position.fromArray(d.p);a.obj.quaternion.fromArray(d.q);a.vel.set(0,0,0);return;}
-    quedaLibre(a);a.obj.position.fromArray(d.p);a.obj.quaternion.fromArray(d.q);a.vel.fromArray(d.v);a.trae=0;if(d.n!==undefined){a.n=d.n;a.mag=!!d.mg;a.vista=null;}if(d.ca!=null)a.cargas=d.ca;a.flota=!!d.fl;if(d.qt){a.quieto=true;a.casa.copy(a.obj.position);}}
+  else if(k==='s'||k==='r'){const u=usoDe(a);if(u&&u!=='j'&&u!=='g'){if(k==='s')enItem('t',a,{ti:TIPOT.indexOf(a.tipo),h:u});return;}if(k==='r'){if(u)return;a.obj.position.fromArray(d.p);a.obj.quaternion.fromArray(d.q);a.vel.set(0,0,0);a.gv?.set(0,0,0);a.du=1;a.duT=.5;return;}
+    quedaLibre(a);a.obj.position.fromArray(d.p);a.obj.quaternion.fromArray(d.q);a.vel.fromArray(d.v);a.gv=new V().fromArray(d.w||[0,0,0]);a.trae=0;if(d.n!==undefined){a.n=d.n;a.mag=!!d.mg;a.vista=null;}if(d.ca!=null)a.cargas=d.ca;a.flota=!!d.fl;if(d.qt){a.quieto=true;a.casa.copy(a.obj.position);}}
   else if(k==='g'){const u=usoDe(a);if(u&&u!=='j')return;a.ajeno=null;a.puesto=true;a.uso='g';a.obj.visible=false;}
   else if(k==='pi'){if(!a.dueno){return;}const q={id:de,h:d.h,t:relojJuego};if(!partida.on||esAliado(R)){const m=a.dueno;pulso(m,.6,60);darItem(a,q);}else{if(!a.pide||relojJuego-a.pide.t>2)avisar(nombreDe(de)+' quiere tu arma: suéltala y se la das');a.pide=q;pulso(a.dueno,.35,40);}}
   else if(k==='da'){if(d.a!==miId){quedaAjeno(a,d.a,'m'+d.h);return;}quedaLibre(a);a.trae=0;if(d.n!==undefined){a.n=d.n;a.mag=!!d.mg;a.vista=null;}if(d.ca!=null)a.cargas=d.ca;const m=manos[d.h]||manos[0];a.obj.position.copy(posMano(m));a.vel.set(0,0,0);if(!m.arma&&!m.poder&&!m.disco){tomar(m,a);avisar(nombreDe(de)+' te dio '+NOMARMA(a.tipo));}else a.uso=undefined;}
@@ -611,12 +613,13 @@ const NOMARMA=t=>({pistola:'la pistola',espada:'la espada',escopeta:'la escopeta
 // Lo que ya pasó antes de que alguien entrara: quién tiene qué, qué se movió y qué ya no está
 function fotoItems(){
   const l=[];for(const a of armas){if(!a.nid)a.nid=TOK+(++nItem);const u=usoDe(a),b={id:a.nid,ti:TIPOT.indexOf(a.tipo)};if(u==='g')l.push({k:'g',...b});else if(u)l.push({k:'t',...b,h:u==='j'?a.hm:u,de:u==='j'?a.ajeno:miId});else if(!a.quieto||a.casa.y>-10&&a.extra)l.push({k:'s',...b,...estadoItem(a)});a.uso=u;}
-  return {t:'it',k:'sn',de:miId,ep:epoca,l,o:[...poderes,...frutas].filter(o=>!o.obj.visible&&!o.obj.userData.tapa&&o.nid).map(o=>o.nid),d:dones.filter(o=>o.nid).map(o=>({id:o.nid,c:o.k,p:F3(o.p.toArray()),co:o.color,x:o.extra?1:0})),pon:sandbox?puestas:[],mb:modoBots,x:rotos};
+  return {t:'it',k:'sn',de:miId,ep:epoca,l,o:[...poderes,...frutas].filter(o=>!o.obj.visible&&!o.obj.userData.tapa&&o.nid).map(o=>o.nid),d:dones.filter(o=>o.nid).map(o=>({id:o.nid,c:o.k,p:F3(o.p.toArray()),co:o.color,x:o.extra?1:0})),pon:sandbox?puestas.filter(q=>!q.h||quedaH(q.h)).map(q=>{const H=q.h&&hechas.get(q.h);return H&&q.c==='bola'?{...q,p:F3(H.co[0].obj.position.clone().setY(H.co[0].obj.position.y-1.35).toArray())}:q;}):[],mb:modoBots,x:rotos,cp:copias.filter(c=>c.o&&c.o.t>1.5).map(c=>({D:c.dat.D,p:F3(c.dat.p.toArray()),an:c.dat.an,q:F3(c.dat.q.toArray()),eq:c.dat.eq,t:Math.round(c.o.t)}))};
 }
 function leerItems(d){
   epoca=d.ep;for(const q of d.l)itemRed(q,q.de??0);for(const id of d.o)itemRed({k:'o',id});for(const f of frutas)if(f.extra);
   const v=new Set(d.d.map(q=>q.id));for(const o of [...dones])if(!v.has(o.nid))quitarDon(o);for(const q of d.d)itemRed({k:'n',l:'d',...q});
   if(sandbox){Object.assign(modoBots,d.mb||{});d.pon.forEach(q=>ponerCosa(q,false));}
+  for(const c of d.cp||[]){grupoRed(c.D);const C=crearCopia(c.D,new V().fromArray(c.p),c.an,false,c.eq,new THREE.Quaternion().fromArray(c.q).normalize());if(C?.o)C.o.t=c.t;}
   const ep=epoca;(d.x||[]).forEach(([x,y,z,r],i)=>luego(.4+i*.07,()=>{if(ep===epoca){rotos.push([x,y,z,r]);romper(new V(x,y,z),r);}}));
 }
 function sueltaAjeno(r){for(const a of armas)if(a.ajeno===r.id){quedaLibre(a);a.obj.position.copy(r.g.position);a.vel.set(0,.5,0);a.trae=0;if(!invitado)a.uso=undefined;}}
@@ -627,7 +630,7 @@ function mandarBots(tr){enviar({t:'sb',bots:{n:modoBots.n,on:botsOn,q:modoBots.q
 function sandboxRed(d){
   if(d.on===1){if(panel.g.visible){panel.g.visible=false;pausado=false;}entrarSandbox();avisar('Sandbox con tus amigos: clic en el stick izquierdo para el panel');}
   else if(d.on===0){if(sandbox){if(panel.g.visible){panel.g.visible=false;pausado=false;}salirSandbox();cartel.visible=true;avisar('El anfitrión elige el siguiente modo');}}
-  if(!sandbox)return;if(d.pon)ponerCosa(d.pon,false);if(d.lim)limpiarCreado(),puestas.length=0;
+  if(!sandbox)return;if(d.toma||d.quita)obraRed(d);if(d.pon){if(obra.m&&obra.d?.h&&obra.d.h===d.pon.h)finObra();ponerCosa(d.pon,false);}if(d.lim)limpiarCreado(),puestas.length=0;
   if(d.bots){const b=d.bots,cambia=b.n!==modoBots.n||b.on!==botsOn;modoBots.n=b.n;botsOn=b.on;modoBots.quietos=b.q;modoBots.manso=b.m;if(mando0()){if(cambia||b.tr)bots.forEach(revivir);for(const [i,...p] of b.tr||[]){bots[i].obj.position.fromArray(p);bots[i].golpe=bots[i].tiro=1.5;}}if(panel.g.visible&&panel.modo==='objetos')montar('objetos');}
 }
 const estado=t=>document.getElementById('estado').textContent=t;

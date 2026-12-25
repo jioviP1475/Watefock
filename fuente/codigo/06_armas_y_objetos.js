@@ -158,6 +158,7 @@ function disparar(m){
   const a=m.arma;if(a.espera>0)return;const FA=FUEGO[a.tipo],dos=!!a.seg;if(FA&&!puedeTirar(m,a))return;a.ultT=relojJuego;
   const dir=apunta(m),boca=a.obj.position.clone().addScaledVector(dir,a.tipo==='pistola'?.24:.5);
   if(m.apunte)dir.copy(m.apunte).sub(boca).normalize();
+  {const o=posMano(m),d=boca.clone().sub(o),l=d.length(),w=rayar(o,d.divideScalar(l),l+.02);if(w){boca.copy(w.point).addScaledVector(d,-.05);dir.copy(apunta(m));}} // con el cañón metido en un muro, la bala sale de este lado
   if(a.tipo==='cohete'){a.espera=.6;a.patada=.5*(dos?FA.pat2:FA.pat)*.6;pulso(m,1,160);if(dos)pulso(a.seg,.8,120);son('cohete');const q=m.apunte.clone();if(!dos)q.addScaledVector(alAzar(1),q.distanceTo(boca)*FA.des);lanzarHechizo('cohete',boca,q,false,manos.indexOf(m));trasTirar(m,a);return;}
   const f=ARMA[a.tipo];a.espera=f.esp;
   for(let i=0;i<f.n;i++){
@@ -198,15 +199,10 @@ function objetos(dt){
     if(limite<largo&&!d&&!herido&&!bot){son('bala_muro',muro.point);impactoBala(muro,b.vel);if(b.fuego&&brasaT<relojJuego){brasaT=relojJuego+1.1;crearZona('fuego',suelo(muro.point.clone().setY(muro.point.y+.1)),1.3);}}
     if(d||herido||bot||limite<largo||b.vida<0){scene.remove(b.obj);balas.splice(i,1);}
   }
-  const caer=(o,r)=>{
-    o.vel.y-=9.8*dt;o.obj.position.addScaledVector(o.vel,dt);
-    const n=chocar(o.obj.position,r);
-    if(n){const v=o.vel.dot(n);if(v<0)o.vel.addScaledVector(n,-1.4*v);o.vel.multiplyScalar(.96);}
-  };
   const t=performance.now()/1000;
   for(const a of armas){
     a.patada*=Math.exp(-12*dt);a.espera-=dt;if(a.cer===false&&!a.quieto){a.cer=true;for(const h of a.obj.children)h.visible=true;}
-    if(a.puesto)continue;
+    if(a.puesto)continue;if(a.dueno||a.funda||a.quieto||a.flota)a.du=0;
     if(a.dueno){
       const q=rayoM(a.dueno),antes=a.obj.quaternion.clone();
       enMano(a.obj,posMano(a.dueno),q,a.dueno.lado==='left'?-1:1,a.espada);
@@ -219,7 +215,7 @@ function objetos(dt){
       {const c=a.casa.distanceToSquared(ojosO)<1024;if(a.cer!==c){a.cer=c;for(const h of a.obj.children)h.visible=c;}}
       a.obj.position.y=a.casa.y+Math.sin(t*2+a.casa.x)*.08;a.obj.rotation.y=t;
     }else{
-      caer(a,.08);
+      caerArma(a,dt);
       if(a.obj.position.y<-5)colocar(a);
     }
   }
