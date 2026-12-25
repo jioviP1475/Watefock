@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WATEFOCK</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#070a1c;font:17px/1.45 system-ui,sans-serif;color:#f1f4ff}
+#ui{position:fixed;inset:0 auto 0 0;width:min(430px,100%);max-height:100%;overflow-y:auto;background:#0d1330ee;padding:20px 22px}
+h1{margin:0 0 2px;font-size:28px}
+#estado{margin:4px 0 14px;color:#ffe27a;min-height:1.4em}
+button,input{font:inherit;padding:12px 16px;border:0;border-radius:8px}
+button{background:#2a3566;color:#fff;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #39d5ff}
+#lema{margin:0;color:#ff9ae8;font-weight:600}#version{margin:0;color:#9aa8d8;font-size:14px}
+#actualizar{display:block;width:100%;background:#ffd23d;color:#1a1400;font-weight:700;margin:8px 0}#actualizar[hidden]{display:none}
+#entrar{display:block;width:100%;font-size:21px;font-weight:700;background:#e8333f;margin-bottom:14px}
+#entrar:disabled{background:#4a4f66}
+.fila{display:flex;gap:8px;margin-bottom:10px}.fila>*{flex:1;min-width:0}
+details{border-top:1px solid #33406f;padding:10px 0}summary{cursor:pointer;font-weight:600}
+dl{margin:8px 0 0;font-size:15px}dt{color:#9fd8ff;margin-top:7px}dd{margin:0}
+</style>
+</head>
+<body>
+<div id="ui">
+<h1>WATEFOCK</h1>
+<p id="lema">Multiverso de combate en VR</p>
+<p id="version"></p>
+<button id="actualizar" hidden>Actualizar</button>
+<p id="estado">Toca Entrar en VR y elige un modo.</p>
+<button id="entrar" disabled>Buscando visor…</button>
+<div class="fila"><button id="crear">Crear sala (hasta 6)</button><button id="sandbox">Sandbox</button></div>
+<div class="fila"><input id="codigo" inputmode="numeric" maxlength="4" placeholder="Código" aria-label="Código de la sala"><button id="unir">Unirse</button></div>
+<details><summary>Modos de juego</summary><dl>
+<dt>Batalla por equipos</dt><dd>Azules contra naranjas. Gana el equipo que llegue primero a la meta de eliminaciones, o el que tenga más al acabar el tiempo.</dd>
+<dt>Captura de zonas</dt><dd>Quédate dentro de A, B o C para conquistarlas. Cada zona de tu color suma puntos.</dd>
+<dt>Todos contra todos</dt><dd>Cada quien por su cuenta. Gana quien tenga más eliminaciones.</dd>
+<dt>Cómo empiezas</dt><dd>Solo con el escudo (A o X). Guantes, armas, poderes, disco y habilidades se recogen por el mapa durante la partida. Las habilidades son esferas con icono: tócalas y quedan en esa mano. Si caes, sueltas todo.</dd>
+<dt>Sandbox</dt><dd>Aparte de las partidas: todas las herramientas para experimentar libremente.</dd>
+<dt>Con quién se juega</dt><dd>Solo, con bots, o hasta 6 personas en la misma sala. Quien crea la sala elige el modo dentro de VR.</dd>
+</dl></details>
+<details><summary>Objetos especiales y ciudad</summary><dl id="listaObj"></dl></details>
+<details><summary>Controles</summary><dl>
+<dt>Moverte</dt><dd>Empuja el suelo y las paredes con las manos. Stick derecho: girar.</dd>
+<dt>Agarre</dt><dd>Tomar o soltar objetos. Con la telaraña lanzada, la recoge.</dd>
+<dt>Gatillo</dt><dd>Disparar, usar un poder o lanzar telaraña (necesitas un guante).</dd>
+<dt>Munición</dt><dd>Cada arma tiene su cargador y balas de repuesto: el contador sale junto al arma. Hay cajas de munición por la ciudad.</dd>
+<dt>Pistola P-12 (en prueba)</dt><dd>Modelo nuevo con las mismas mecánicas. Para volver a la anterior: Pausa → Pistola.</dd>
+<dt>Recarga rápida</dt><dd>Apunta el arma al piso un instante o haz clic en la palanca derecha.</dd>
+<dt>Recarga a mano</dt><dd>Con la mano libre toma un cargador del cinturón (agarre), llévalo a la empuñadura y jala la corredera hacia atrás. Ese cargador pega más fuerte.</dd>
+<dt>Con las dos manos</dt><dd>Agarra el arma por delante con la mano libre: apunta más firme y patea menos.</dd>
+<dt>Poderes: cargar</dt><dd>Mantén el gatillo y pasa la mano por los puntos de luz. Puedes soltar y seguir después. Queda cargado hasta que lo uses, también en el inventario.</dd>
+<dt>Poderes: lanzar</dt><dd>Apunta y toca el gatillo. Mantenlo apretado para dirigirlo en el aire.</dd>
+<dt>Combinar</dt><dd>Cada poder deja una zona en el suelo. Lanza otro elemento encima, o haz chocar dos poderes en el aire, para que reaccionen. Las fuentes son agua, los árboles planta, las farolas rayo, y los autos y barriles explotan.</dd>
+<dt>Balancearte</dt><dd>Apunta alto y mantén el gatillo. Mira hacia donde quieres ir y suelta al subir. Tira de la mano hacia ti para lanzarte; con las dos a la vez, más fuerte. Agarre: recoger red.</dd>
+<dt>Disco de luz</dt><dd>Lleva la mano detrás del hombro y mantén el agarre. Lánzalo soltando, o recto con el gatillo. Cierra la mano justo cuando vuelve para una atrapada perfecta. 3 usos por ronda.</dd>
+<dt>Bastón arcano</dt><dd>Mantén el gatillo para hacer crecer el hechizo y suéltalo. Stick arriba o abajo: elemento. X o A: impulso. Agarre con la mano libre: barrera; levántala justo antes del golpe para devolverlo.</dd>
+<dt>Sandbox</dt><dd>Clic corto al stick izquierdo: panel con pestañas para probarlo todo.</dd>
+<dt>A o X</dt><dd>Usar la habilidad de esa mano. Mantén para apuntar o sostener y suelta.</dd>
+<dt>Mantener B o Y</dt><dd>Rueda con las habilidades que ya recogiste: mueve la mano hacia una y suelta.</dd>
+<dt>Toque de B o Y</dt><dd>Guardar o sacar del inventario. Stick izquierdo: elegir espacio.</dd>
+<dt>Universos</dt><dd>Hay 8. Cada minuto, más o menos, la ciudad cambia de universo: fractura, marea, estrella caída, implosión, choque de dos universos o una burbuja con botín. Cada universo tiene su propia regla.</dd>
+<dt>X o A junto a la cadera</dt><dd>Guardar o sacar un arma de fuego.</dd>
+<dt>X + A + ambos agarres</dt><dd>Quitar guantes y alas.</dd>
+<dt>Mantener apretado el stick izquierdo</dt><dd>Pausa: modos, reiniciar, inventario, guía, volumen de cada tipo de sonido, calidad gráfica, ayuda de telaraña, vibración, giro y reducir mareo.</dd>
+</dl></details>
+<details><summary>Qué tiene cada universo</summary><dl id="listaUni"></dl></details>
+<details><summary>Combinaciones de poderes</summary><dl id="listaCombos"></dl></details>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>

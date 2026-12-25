@@ -1,20 +1,20 @@
 #!/bin/bash
-# WATEFOCK - kit de trabajo para todos los chats. Uso: bash kit.sh [carpeta]   (por defecto ~/wf)
+# WATEFOCK - kit de trabajo para todos los chats. Uso: bash kit.sh [carpeta] [rama]   (por defecto ~/wf y main)
 # Baja la version oficial de GitHub y deja listas las pruebas en un Quest 3 simulado.
-#   Editar:   juego/index.html (el codigo empieza en "const VERSION=")
-#   Probar:   bash probar.sh              Revisar: python3 revisar.py juego/index.html
-#   Entregar: bash entregar.sh nombre     crea nombre.patch para guardarlo en el proyecto
+#   Editar:   juego/fuente/codigo/*.js, solo los de tu area
+#   Probar:   bash probar.sh              Revisar: python3 revisar.py juego/prueba.html
+#   Entregar: bash entregar.sh   comprueba tu area y resume lo que cambia; luego commit y push a tu rama
 set -e
 W=${1:-$HOME/wf}; mkdir -p "$W"; cd "$W"
-[ -d juego ] || git clone -q https://github.com/jioviP1475/Watefock juego
-git -C juego show HEAD:index.html > oficial.html
+RAMA=${2:-main}; [ -d juego ] || git clone -q "${REPO:-https://github.com/jioviP1475/Watefock}" juego; git -C juego checkout -q "$RAMA"
+git -C juego show origin/main:index.html > oficial.html; python3 juego/herramientas/armar.py
 [ -f package.json ] || npm init -y >/dev/null
 npm i --silent iwer@2.10.0 three@0.149.0 >/dev/null
 export NODE_PATH="$(npm root -g)"; node -e "require('playwright')" 2>/dev/null || { npm i --silent playwright >/dev/null; npx playwright install chromium; }
 cat > probar.sh <<'FIN_WF'
 #!/bin/bash
 # probar.sh [archivo.html] [prueba ...]
-cd "$(dirname "$0")"; export NODE_PATH="$(npm root -g)" HTML=$(realpath "${1:-juego/index.html}"); shift; mkdir -p salidas; B=0
+cd "$(dirname "$0")"; export NODE_PATH="$(npm root -g)" HTML=$(realpath "${1:-juego/prueba.html}"); [ $# -gt 0 ] && shift; python3 juego/herramientas/armar.py >/dev/null; mkdir -p salidas; B=0
 for t in ${@:-carga municion telaranas aterrizaje camara objetos_red armas_red}; do a=; [ $t = objetos_red ] && a="sandbox equipos"
  timeout 500 node $t.js $a > salidas/$t.txt 2>&1; s=$?; m=$(grep -c '^MAL  ' salidas/$t.txt); x=$(grep -c 'EXC\|FALLO' salidas/$t.txt); e=$(grep -oE 'ERR [0-9]+' salidas/$t.txt|tail -1|grep -oE '[0-9]+')
  if [ $s -ne 0 -o $m -gt 0 -o $x -gt 0 -o ${e:-0} -gt 0 ]; then echo "FALLA $t (ver salidas/$t.txt)"; B=$((B+1)); else echo "bien  $t"; fi; done
@@ -22,8 +22,7 @@ echo "fallan: $B"
 FIN_WF
 cat > entregar.sh <<'FIN_WF'
 #!/bin/bash
-cd "$(dirname "$0")"; N=${1:?falta el nombre}; git -C juego diff -U1 > "$N.patch"; S=$(stat -c%s "$N.patch"); echo "$N.patch: $S bytes. md5 del resultado: $(md5sum juego/index.html | cut -c1-32). md5 de la base: $(md5sum oficial.html | cut -c1-32)"
-[ $S -gt 300000 ] && echo "Pasa de 300 KB: no lo guardes en el proyecto; entrega el index.html al usuario." || true
+cd "$(dirname "$0")/juego"; python3 herramientas/armar.py; echo "md5 del juego: $(md5sum prueba.html | cut -c1-32)"; python3 herramientas/areas.py; git status --short
 FIN_WF
 cat > emu.js <<'FIN_WF'
 const {chromium}=require('playwright'),fs=require('fs');
@@ -33,7 +32,7 @@ exports.abrir=async(n=1)=>{
   await ctx.route('**/*',r=>{const u=r.request().url();
     if(u.includes('three.min.js'))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('node_modules/three/build/three.min.js')});
     if(u.includes('peerjs.min.js'))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('peerfalso.js')});
-    if(u.startsWith('https://juego.test'))return r.fulfill({contentType:'text/html',body:fs.readFileSync(process.env.HTML||'juego/index.html')});
+    if(u.startsWith('https://juego.test'))return r.fulfill({contentType:'text/html',body:fs.readFileSync(process.env.HTML||'juego/prueba.html')});
     return r.abort();});
   for(let i=0;i<n;i++){
     const p=await ctx.newPage();
