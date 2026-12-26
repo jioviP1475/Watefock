@@ -1,6 +1,6 @@
 let planeo=2.5,pared=0,alas=false,vida=250,bajas=0,invul=0,invitado=false;
 rig.position.copy(INICIO);
-const boton=(m,n)=>!!(m.pad&&m.pad.buttons[n]&&m.pad.buttons[n].pressed);
+const boton=(m,n)=>!!(m.pad&&(m.btA?m.btA[n]:m.pad.buttons[n]&&m.pad.buttons[n].pressed)); // btA: botones del cuadro anterior, mientras se reparte un cuadro lento
 const aMundo=p=>p.clone().applyQuaternion(rig.quaternion).add(rig.position);
 const cabeza=()=>aMundo(camera.position);
 function posMano(m){ // brazos 35 % más largos, al estilo gorila
@@ -144,9 +144,11 @@ const BORDE=146,campo=(()=>{const m=new THREE.ShaderMaterial({uniforms:{uT},tran
   fragmentShader:'uniform float uT;varying vec3 w;float hx(vec2 p){p=abs(p);return max(dot(p,vec2(.5,.8660254)),p.x);}void main(){float d=distance(w,cameraPosition);if(d>24.)discard;vec2 p=vec2(abs(w.x)>abs(w.z)?w.z:w.x,w.y)*.9,r=vec2(1.,1.7320508),h=r*.5,a=mod(p,r)-h,b=mod(p-h,r)-h,g=dot(a,a)<dot(b,b)?a:b;float l=smoothstep(.07,.0,.5-hx(g)),k=pow(max(0.,1.-d/24.),1.6),o=.5+.5*sin(d*1.4-uT*5.);float s=(l*(.35+.6*o)+.06)*k*smoothstep(.3,1.6,d);gl_FragColor=vec4(vec3(.25,.75,1.)*s,s*.3);}'});
   const o=new THREE.Mesh(new THREE.BoxGeometry(BORDE*2+2,170,BORDE*2+2),m);o.position.y=80;o.renderOrder=5;o.visible=false;scene.add(o);return o;})();
 function orilla(dt){const c=cabeza();let cerca=false;for(const e of ['x','z']){const a=Math.abs(c[e]),s=Math.sign(c[e]);if(a>BORDE-22)cerca=true;if(a>BORDE-5){vel[e]-=s*(a-BORDE+5)*dt*46;if(a>BORDE-1&&vel[e]*s>0){vel[e]=-s*Math.max(5,Math.abs(vel[e])*.6);son('burbuja',c);manos.forEach(m=>pulso(m,.3,60));}if(a>BORDE)rig.position[e]-=s*(a-BORDE);}}campo.visible=cerca;}
+// Gravedad al bajar en caída libre. Al subir, con telaraña, alas, tabla, pared, objeto en la mano o en La Rejilla sigue siendo 9.8
+const G_BAJA=12,caeLibre=()=>vel.y<0&&enSuelo<=0&&pared<=0&&!alas&&!(gravT>0)&&!(lentoT>0)&&REGLA.grav()===1&&!manos.some(m=>m.red||m.ancla||m.ing||m.liana);
 function fisica(dt){
   const monta=tabla.t>0,rodea=!monta&&pasoVuelta(dt);if(!monta&&!rodea)fuerzasRed(dt);enSuelo-=dt;
-  pared-=dt;if(!monta&&!rodea){vel.y-=9.8*dt*(pared>0?.35:1)*REGLA.grav();evitarPared(dt);llegar(dt);if(!manos.some(m=>m.ancla))cuerdas(dt);}{const k=manos.find(m=>m.ing?.D.lleva);if(k){const q=k.ing;vel.copy(q.asaP).sub(posMano(k)).multiplyScalar(15).add(q.v).clampLength(0,22);enSuelo=0;}}orilla(dt);
+  pared-=dt;if(!monta&&!rodea){vel.y-=(caeLibre()?G_BAJA:9.8)*dt*(pared>0?.35:1)*REGLA.grav();evitarPared(dt);llegar(dt);if(!manos.some(m=>m.ancla))cuerdas(dt);}{const k=manos.find(m=>m.ing?.D.lleva);if(k){const q=k.ing;vel.copy(q.asaP).sub(posMano(k)).multiplyScalar(15).add(q.v).clampLength(0,22);enSuelo=0;}}orilla(dt);
   if(pared>0&&vel.y<-2)vel.y=-2;
   vel.multiplyScalar(1-.05*dt);
   gravT-=dt;if(gravT>0){vel.y+=9.8*dt*.88;if(vel.y<-2.5)vel.y=-2.5;}

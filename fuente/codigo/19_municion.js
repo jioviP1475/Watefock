@@ -273,15 +273,27 @@ function avatar(dt){
 
 // Si el visor baja de ritmo, primero se recortan partículas y después nitidez en los bordes. Nunca cambia de golpe
 const vig={t:0,n:0,mal:0,bien:0};
-function vigilar(dt){vig.t+=dtReal;vig.n++;if(vig.t<1.5)return;const f=vig.n/vig.t;vig.t=vig.n=0;const meta=renderer.xr.getSession()?.frameRate||72;
+function vigilar(dt){vig.t+=dtCuadro;vig.n++;if(vig.t<1.5)return;const f=vig.n/vig.t;vig.t=vig.n=0;const meta=renderer.xr.getSession()?.frameRate||72;
   if(f<meta*.88){vig.mal++;vig.bien=0;}else{vig.bien++;vig.mal=0;}
   if(vig.mal>=2){vig.mal=0;presup=Math.max(.35,presup-.2);renderer.xr.setFoveation?.(Math.min(1,(renderer.xr.getFoveation?.()??cal.fov)+.25));cal.lejos=Math.max(45,cal.lejos-8);}
   else if(vig.bien>=8){vig.bien=0;presup=Math.min(1,presup+.1);}}
-let dtReal=1/72;
+let dtReal=1/72,dtCuadro=1/72; // tiempo de cada paso y tiempo del cuadro entero
 const camAntes=new V();
+// ---------- El juego avanza con el tiempo real ----------
+// Si el visor baja de 30 cuadros por segundo, cada cuadro se reparte en pasos de 1/30 s como máximo. Antes ese tiempo se perdía y todo iba en cámara lenta.
+// Las manos y la cabeza se reparten igual: un gesto lento no cuenta como uno rápido. Un botón recién pulsado cuenta en el último paso, con la mano donde está de verdad.
+const PASO=1/30,TOPE=.1,poses=[camera,...manos.flatMap(m=>[m.grip,m.rayo])].map(o=>({o,p:new V(),q:new THREE.Quaternion(),pa:new V(),qa:new THREE.Quaternion(),ok:false}));
+function leerPoses(){for(const e of poses){e.p.copy(e.o.position);e.q.copy(e.o.quaternion);if(!e.ok||e.pa.distanceTo(e.p)>.45){e.pa.copy(e.p);e.qa.copy(e.q);e.ok=true;}}} // un salto del rastreo no se reparte
+function ponerPoses(k){for(const e of poses){e.o.position.lerpVectors(e.pa,e.p,k);e.o.quaternion.slerpQuaternions(e.qa,e.q,k);if(k===1){e.o.position.copy(e.p);e.o.quaternion.copy(e.q);}e.o.updateMatrix();}rig.updateMatrixWorld(true);}
+function guardarPoses(){for(const e of poses){e.pa.copy(e.p);e.qa.copy(e.q);}for(const m of manos)m.btP=m.pad?m.pad.buttons.map(b=>b.pressed):[];}
+function simular(dt){ // todo lo que se mueve
+  if(muerto>0){for(const m of manos){m.antes=boton(m,0);m.agarreAntes=boton(m,1);m.xAntes=m.xHab=boton(m,4);m.guardarAntes=boton(m,5);m.mira.visible=false;m.ancla=null;botonesMenu(m);}}else controles();
+  fisica(dt);
+  avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);
+}
 const reloj=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
-  dtReal=reloj.getDelta();const dt=Math.min(dtReal,1/30);
+  dtReal=dtCuadro=reloj.getDelta();const dt=Math.min(dtCuadro,TOPE);
   if(renderer.xr.isPresenting){
     dibujarLotes();
     renderer.xr.updateCamera(camera);
@@ -291,9 +303,10 @@ renderer.setAnimationLoop(()=>{
     scene.updateMatrixWorld();
     pasoPanel(dt);despejarPanel();pasoAudio(dt);
     if(pausado&&!con&&!partida.on||pausado&&!con&&partida.on){controlPausa();avatar(dt);for(const m of manos){m.relRed=m.rel=null;flotantes.forEach(f=>f.s.visible=false);m.bola.visible=!!m.pad;m.bola.position.copy(posMano(m));}renderer.render(scene,camera);pasoCielo(dt);return;}
-    if(muerto>0){for(const m of manos){m.antes=boton(m,0);m.agarreAntes=boton(m,1);m.xAntes=m.xHab=boton(m,4);m.guardarAntes=boton(m,5);m.mira.visible=false;m.ancla=null;botonesMenu(m);}}else controles();
-    fisica(dt);
-    avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoLetreros(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);pintarCaida();pintarFilos();actualizarSectores();pasoSombra(dt);if(destello.intensity>.15)luz(destello.position,'#'+destello.color.getHexString(),destello.intensity*1.6,16);pasoLuces(dt);pasoSombras();vigilar(dt);red(dt);invul-=dt;if(avisoT>0&&(avisoT-=dt)<=0){aviso='';marcador();}
+    leerPoses();const pasos=Math.max(1,Math.ceil(dt/PASO-.001)),luces0=lucesT.length;
+    for(let k=1;k<=pasos;k++){if(pasos>1){ponerPoses(k/pasos);for(const m of manos)m.btA=k<pasos?m.btP:null;dtReal=dt/pasos;lucesT.length=luces0;}simular(dt/pasos);if(pausado&&!con)break;} // con un solo paso, todo es igual que siempre
+    if(pasos>1){ponerPoses(1);dtReal=dtCuadro;for(const m of manos)m.btA=null;}guardarPoses();
+    pasoLetreros(dt);pintarCaida();pintarFilos();actualizarSectores();pasoSombra(dt);if(destello.intensity>.15)luz(destello.position,'#'+destello.color.getHexString(),destello.intensity*1.6,16);pasoLuces(dt);pasoSombras();vigilar(dt);red(dt);invul-=dt;if(avisoT>0&&(avisoT-=dt)<=0){aviso='';marcador();}
     if(rig.position.y<-10||Math.abs(rig.position.x)>170||Math.abs(rig.position.z)>170)centrar();
     for(const m of manos){
       m.bola.visible=!!m.pad;
