@@ -57,8 +57,9 @@ const clima=(()=>{const n=conf.graf?760:360,g=new THREE.BufferGeometry(),p=new F
 const grieta=(()=>{const g=new THREE.Group(),m=new THREE.ShaderMaterial({uniforms:{uT,uCb:U.uCb,a:{value:0},c:{value:new THREE.Color('#ffffff')}},transparent:true,depthWrite:false,side:THREE.DoubleSide,vertexShader:'varying vec2 u;varying vec3 vW;void main(){u=uv*2.-1.;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:PRECI+RUIDO.replace('precision highp float;','')+`uniform samplerCube uCb;uniform float uT,a;uniform vec3 c;varying vec2 u;varying vec3 vW;void main(){float n=n3(vec3(u.y*4.,uT*.8,3.))*.5+n3(vec3(u.y*13.,uT*1.6,8.))*.28,w=(.30*pow(max(0.,1.-abs(u.y)),.8)+(n-.38)*.34)*a,x=abs(u.x+sin(u.y*5.)*.10),e=x-w;vec3 k=texture(uCb,normalize(vW-cameraPosition)).rgb;float b=exp(-abs(e)*13.)*smoothstep(1.,.7,abs(u.y));float i=smoothstep(.01,-.01,e);float o=max(i,b*a);if(o<.01)discard;gl_FragColor=vec4(mix(c*b*1.7+vec3(pow(b,5.)),k*1.15+c*b,i)*max(i,.0+b),o);}`});
   const o=new THREE.Mesh(new THREE.PlaneGeometry(9,15),m);g.add(o);g.visible=false;scene.add(g);return {g,m};})();
-const anuncio=(()=>{const v=document.createElement('canvas');v.width=1024;v.height=320;const t=new THREE.CanvasTexture(v),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,fog:false}));s.scale.set(1.5,.47,1);s.position.set(0,.18,-1.9);s.renderOrder=20;s.visible=false;camera.add(s);
-  return {s,t:0,di(M){const g=v.getContext('2d');g.clearRect(0,0,1024,320);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff';g.font='600 34px sans-serif';g.fillText('Entras en',512,46);g.font='900 104px sans-serif';g.lineWidth=16;g.strokeStyle='#080a18';g.lineJoin='round';g.strokeText(M.n,512,140);g.fillStyle=M.c;g.fillText(M.n,512,140);g.font='600 42px sans-serif';g.lineWidth=9;g.strokeText(M.lema,512,218);g.fillStyle='#ffffff';g.fillText(M.lema,512,218);g.font='600 34px sans-serif';g.lineWidth=8;g.strokeText(M.uso,512,276);g.fillStyle=M.c;g.fillText(M.uso,512,276);t.needsUpdate=true;this.t=5.2;}};})();
+const anuncio=(()=>{const v=document.createElement('canvas');v.width=1024;v.height=256;const t=new THREE.CanvasTexture(v),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,fog:false}));s.scale.set(1.16,.29,1);s.position.set(0,.70,-1.9);s.renderOrder=20;s.visible=false;camera.add(s);
+  const dur=2.5; // arriba y breve: no tapa el centro de la vista
+  return {s,t:0,dur,di(M){const g=v.getContext('2d'),L=(x,f,y,b,c)=>{g.font=f+'px sans-serif';while(g.measureText(x).width>990){f=f.replace(/\d+$/,n=>n-2);g.font=f+'px sans-serif';}g.lineWidth=b;g.strokeText(x,512,y);g.fillStyle=c;g.fillText(x,512,y);};g.clearRect(0,0,1024,256);g.textAlign='center';g.textBaseline='middle';g.strokeStyle='#080a18';g.lineJoin='round';L(M.n,'900 100',62,16,M.c);L(M.lema,'600 46',150,10,'#ffffff');L(M.uso,'600 40',212,9,'#dfe6ff');t.needsUpdate=true;this.t=dur;}};})();
 // ---------- Seis maneras de cambiar de universo ----------
 const EVENTO={
   fractura:{n:'Fractura',c:M=>'Se abre una fractura hacia '+M,av:1.4},
@@ -113,7 +114,7 @@ function pasoMundo(dt){
   if(!mundo.listo){ // primeros cuadros: hornear reflejos del universo inicial, una cara por cuadro
     if(sectorSucio())return;hornearReflejo(0,mundo.k++);if(mundo.k>=6){mundo.k=0;mundo.listo=true;U.uEa.value=reflejos[0].texture;verPiezas();}return;}
   pasoFlora(dt);
-  if(anuncio.t>0){anuncio.t-=dt;anuncio.s.visible=!panel.g.visible;anuncio.s.material.opacity=Math.min(1,anuncio.t*1.5,(5.2-anuncio.t)*4);}else anuncio.s.visible=false;
+  if(anuncio.t>0){anuncio.t-=dt;anuncio.s.visible=!panel.g.visible;anuncio.s.material.opacity=Math.min(1,anuncio.t*2.5,(anuncio.dur-anuncio.t)*5);}else anuncio.s.visible=false;
   const yo=aqui();if(yo===1&&vida<250&&vida>0){mundo.crono-=dt;if(mundo.crono<0){mundo.crono=1;curar(2);}}
   {const z=pulsoZyrk();U.uLate.value=z>.6?Math.min(1,(z-.6)*14)*Math.min(1,(1-z)*14):Math.max(0,(z-.48)*2);}
   if(mundo.cola&&mundo.fase==='calma'){const c=mundo.cola;mundo.cola=null;abrirFractura(c.i,c.p,false,true,c.tipo);}
