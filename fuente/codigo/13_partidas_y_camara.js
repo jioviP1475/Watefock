@@ -251,11 +251,13 @@ const envObj=(k,x={})=>enviar({t:'a',k:'o:'+k,...x});const A2=v=>v.toArray().map
 // ---- Gatillo de cada objeto ----
 const USO={
   camara(m,a,g,nuevo){
-    if(!nuevo||a.espera>0)return;const o=posMano(m),d=apunta(m);
+    if(a.foto&&a.ponT>0){ // un toque lo suelta y cae; mantener 0,4 s lo deja fijo donde está
+      if(g){a.ponT+=dtReal;if(a.ponT>.4){a.ponT=0;m.bloq=true;pulso(m,1,120);ponerCopia(m,a,false);}}else{a.ponT=0;ponerCopia(m,a,true);}return;}
+    a.ponT=0;if(!nuevo||a.espera>0)return;const o=posMano(m),d=apunta(m);
     if(!a.foto){
       const f=sujetoFoto(o,d);a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar('Apunta a cualquier objeto');son('error');return;}
-      a.foto=f;f.fig=hacerFigura(f.D);f.yaw0=Math.atan2(d.x,d.z);a.papel=papelFoto(f);a.papel.position.set(0,.03,.03);a.papel.userData.t=0;a.obj.add(a.papel);visor.pos=null;avisar('Gatillo: colocar · Palanca: acercar\nAgarre de la otra mano: girar');
-    }else{const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};if(D.i!==undefined&&OBJ[D.i]?.h)D.h=OBJ[D.i].h;soltarFoto(a);gastarUso(m,a);pulso(m,.8,90);crearCopia(D,p,an,true,yo.eq,q);if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D,an,q:F3(q.toArray())});}
+      a.foto=f;f.fig=hacerFigura(f.D);f.yaw0=Math.atan2(d.x,d.z);a.papel=papelFoto(f);a.papel.position.set(0,.03,.03);a.papel.userData.t=0;a.obj.add(a.papel);visor.pos=null;avisar((seSuelta(f.D)?'Toca: cae · Mantén: queda fijo':'Gatillo: colocar')+'\nPalanca: acercar · Otra mano: girar');
+    }else if(seSuelta(a.foto.D)){a.ponT=.001;roce(m,.15,20);}else ponerCopia(m,a,false);
   },
   tabla(m,a,g,nuevo){if(!nuevo||a.espera>0||tabla.t>0)return;gastarUso(m,a);subirTabla(m,a);},
   tambor(){},
@@ -270,6 +272,49 @@ const USO={
   resortera(m,a,g,nuevo){ // con una mano: mantener y soltar el gatillo
     if(a.estira)return;if(g&&a.espera<=0){a.cg=Math.min(1,(a.cg||0)+dtReal*1.44);if(Math.random()<.2)roce(m,.1+a.cg*.15,12);}else if(!g&&a.cg>0){const k=a.cg;a.cg=0;if(k>.12)lanzarGoma(m,a,apunta(m),k);}}
 };
+function ponerCopia(m,a,cae){
+  const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};if(D.i!==undefined&&OBJ[D.i]?.h)D.h=OBJ[D.i].h;
+  if(cae){D.cae=1;if(f.vc&&f.vc.length()>1.5)D.v0=F3(f.vc.clone().clampLength(0,9).toArray());}if(D.k==='g'||D.k==='c')D.id='k'+TOK+'_'+(++nCap);
+  p.fromArray(F3(p.toArray()));q.fromArray(F3(q.toArray())).normalize();soltarFoto(a);gastarUso(m,a);pulso(m,.8,90);const E={...D};crearCopia(D,p,an,true,yo.eq,q);if(D.id)E.id=D.id;if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D:E,an,q:F3(q.toArray())});
+}
+// ===================================================================
+//  CUERPOS SUELTOS · lo que se suelta con la cámara cae, rueda, choca y golpea. Edificios, paredes y árboles no
+//  Todos hacen la misma cuenta, con pasos iguales; cuando se detiene, quien lo soltó dice dónde quedó.
+// ===================================================================
+const SUELTOS=/^(Auto|Banco|Hidrante|Basurero|Farola|Jardinera|Contenedor|Tanque de agua|Puesto de mercado|Aire acondicionado|Paneles solares)$/;
+const seSuelta=D=>['a','b','o','f','m'].includes(D.k)||D.k==='g'&&SUELTOS.test(OBJ[D.i]?.n)||D.k==='c'&&!D.v&&Math.max(...D.s)<=2.6;
+const libres=[],PL=1/120,_rL=new V(),_pL=new V(),_nL=new V(),_xL=new V(),_iL=new THREE.Quaternion();
+function soltarCuerpo(L){ // L: h (medio tamaño), c (centro), q, cil, mia, id, yo, vivo(), mueve(), duerme(), despierta()
+  const h=L.h,r=L.r=Math.min(.10,Math.min(h.x,h.y,h.z)*.9),P=L.P=[];L.v=L.v||new V();L.w=new V();L.t=L.ac=L.calma=L.imp=0;L.vistos=new Map();
+  if(L.cil)for(const y of [-1,1])for(let i=0;i<10;i++){const a=i*.6283;P.push(new V(Math.cos(a)*(h.x-r),y*(h.y-r),Math.sin(a)*(h.x-r)));}
+  else{for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])P.push(new V(x*(h.x-r),y*(h.y-r),z*(h.z-r)));if(Math.max(h.x,h.y,h.z)>.7)for(const e of ['x','y','z'])for(const s of [-1,1]){const p=new V();p[e]=s*(h[e]-r);P.push(p);}}
+  L.I=new V(3/(h.y*h.y+h.z*h.z),3/(h.x*h.x+h.z*h.z),3/(h.x*h.x+h.y*h.y));libres.push(L);return L;
+}
+const _aL=(L,u)=>u.applyQuaternion(_iL.copy(L.q).invert()).multiply(L.I).applyQuaternion(L.q); // giro que produce un empujón
+function impulsoL(L,r,n,j){L.v.addScaledVector(n,j);L.w.add(_aL(L,_xL.copy(r).cross(n).multiplyScalar(j)));}
+const cedeL=(L,r,n)=>1+_aL(L,_xL.copy(r).cross(n)).cross(r).dot(n);
+function pasoCuerpo(L,dt){
+  L.v.y-=9.8*dt;L.c.addScaledVector(L.v,dt);const g=L.w.length();if(g>1e-4)L.q.premultiply(_iL.setFromAxisAngle(_xL.copy(L.w).divideScalar(g),g*dt)).normalize();
+  let toca=0;for(const P of L.P){
+    _rL.copy(P).applyQuaternion(L.q);const p=_pL.copy(_rL).add(L.c),y0=p.x,y1=p.y,y2=p.z,n0=chocar(p,L.r);if(!n0)continue;const n=_nL.copy(n0);toca++;L.c.x+=(p.x-y0)*.9;L.c.y+=(p.y-y1)*.9;L.c.z+=(p.z-y2)*.9;
+    const r=_rL.addScaledVector(n,-L.r).clone(),u=L.w.clone().cross(r).add(L.v),vn=u.dot(n);if(vn>=0)continue;if(-vn>L.imp)L.imp=-vn;
+    const j=-(1+(vn<-1.6?.24:0))*vn/cedeL(L,r,n);impulsoL(L,r,n,j);u.addScaledVector(n,-vn);const l=u.length();if(l>1e-4){u.divideScalar(l);impulsoL(L,r,u,-Math.min(.55*j,l/cedeL(L,r,u)));}
+  }
+  L.w.multiplyScalar(Math.exp(-dt*(toca?L.cil?1.1:2.2:.35))).clampLength(0,14);if(toca)L.v.multiplyScalar(Math.exp(-dt*.7));L.v.clampLength(0,24);
+  L.ap=toca?.05:(L.ap||0)-dt;L.calma=L.ap>0&&L.v.lengthSq()<.03&&L.w.lengthSq()<.06?L.calma+dt:0;L.t+=dt;
+}
+function dormirL(L,aviso){L.quieto=true;L.v.set(0,0,0);L.w.set(0,0,0);L.rev=.4;L.mueve(L);L.duerme?.(L);if(aviso&&L.mia&&L.id)enviar({t:'en',k:'copia',id:L.id,p:A3(L.c),q:L.q.toArray().map(v=>+v.toFixed(4))});}
+const A3=v=>v.toArray().map(q=>+q.toFixed(3));
+function apoyoL(L){let m=1e9;const Q=L.P.map(P=>P.clone().applyQuaternion(L.q).add(L.c));for(const p of Q)m=Math.min(m,p.y);return m-L.r<.06||Q.some(p=>p.y<m+.12&&chocar(p.clone().setY(p.y-L.r-.06),.05));}
+function pasoLibres(dt){
+  for(let i=libres.length-1;i>=0;i--){const L=libres[i];if(!L.vivo()||L.c.y<-6){libres.splice(i,1);if(L.c.y<-6)L.cae?.();continue;}
+    if(L.quieto){if((L.rev-=dt)<0){L.rev=.35+Math.random()*.1;if(!apoyoL(L)){L.quieto=false;L.t=L.ap=L.calma=0;L.despierta?.(L);}}continue;} // si le quitan el apoyo, vuelve a caer
+    L.imp=0;L.ac=Math.min(.12,L.ac+dt);while(L.ac>=PL&&!L.quieto){L.ac-=PL;pasoCuerpo(L,PL);if(L.calma>.3||L.t>9){dormirL(L,true);break;}}if(L.quieto)continue;L.mueve(L);
+    if(L.imp>1.4&&!(L.son>relojJuego)){L.son=relojJuego+.12;const k=Math.min(1,L.imp*.11);son(L.metal?'metal':'bloque',L.c,k,L.metal?.7:1);if(L.imp>4&&L.h.x*L.h.z>.6)for(let k=0;k<6;k++)fx({tp:8,p:L.c.clone().setY(L.c.y-L.h.y).add(alAzar(L.h.x)),c:'#b9b0a4',s:.4,s1:1.3,vida:.7,vel:alAzar(2.5),a:.5,add:0});}
+    const v=L.v.length();if(L.mia&&v>4.5){const s=new Set([L.yo]);for(const [k,t] of L.vistos)if(relojJuego-t<1)s.add(k);const n=s.size,G=Math.max(L.h.x,L.h.y,L.h.z)>1;golpeBase(L.c,Math.max(L.h.x,L.h.z)+.5,Math.min(G?55:35,Math.round(25+(v-4.5)*(G?3.5:1.5))),s,false,0);if(s.size>n){for(const k of s)if(!L.vistos.has(k)&&k!==L.yo)L.vistos.set(k,relojJuego);empujarBots(L.c,Math.max(L.h.x,L.h.z)+1,G?9:4);son('golpe',L.c);}}
+  }
+}
+function copiaRed(d){const L=libres.find(q=>q.id===d.id);if(!L||L.mia)return;const c=new V().fromArray(d.p);if(L.quieto){if(L.c.distanceTo(c)<.04)return;L.despierta?.(L);}L.c.copy(c);L.q.fromArray(d.q).normalize();dormirL(L);} // la última palabra es de quien lo soltó
 function quitarPolos(a){if(a.lin){scene.remove(a.lin,a.pol);a.lin=a.pol=null;}}
 function finCapa(ataque){if(capa.t<=0)return;capa.t=0;son('capa_fin');const c=cabeza();for(let i=0;i<18;i++)fx({tp:0,p:c.clone().add(new V((Math.random()-.5)*.8,-Math.random()*1.3,(Math.random()-.5)*.8)),c:'#8f7bff',s:.12,vida:.5,vel:alAzar(1.5)});avisar(ataque?'¡Golpe desde la sombra!':'Vuelves a ser visible');}
 function lugarDe(m,max){const a=puntoApunte(m,max);let p=a.p.clone();if(a.caja&&!a.caja.fijo&&Math.abs(a.p.y-a.caja.max.y)>.05)p.addScaledVector(a.d,-1.2);return suelo(p.setY(p.y+.3));}
@@ -374,6 +419,7 @@ function posarCopia(m,a,dt){
   { // ni enterrada: si la base baja del suelo que tiene debajo, se apoya en él
     const m=new V(0,1,0).applyQuaternion(qi),hy=Math.abs(m.x)*h.x+Math.abs(m.y)*h.y+Math.abs(m.z)*h.z,y0=Math.max(c.y,0)+Math.min(hy,1)+.1,u=rayar(new V(c.x,y0,c.z),ABAJO,hy+3);if(u&&!u.caja.copia?.fant&&c.y-hy<u.point.y){c.y=u.point.y+hy+.002;f.pega=true;}
   }
+  if(dt>.002){f.vc=(f.vc||new V()).lerp(f.ca?c.clone().sub(f.ca).divideScalar(dt).clampLength(0,20):_cero,Math.min(1,dt*12));(f.ca=f.ca||new V()).copy(c);} // con qué velocidad lo mueves, por si lo lanzas
   f.c=f.c&&f.c.distanceTo(c)<8?f.c.lerp(c,Math.min(1,dt*20)):c;f.p=f.c.clone().sub(new V(0,h.y,0).applyQuaternion(q));return f;
 }
 let limpiando=false;
@@ -441,18 +487,20 @@ function crearCopia(D,p,an,mia,eq,q0,de0){
   p=p.clone();sello('luz',p.clone().setY(p.y+.12),ARRIBA,1.2,.7,'#7dffe0');fogonazo(p.clone().setY(p.y+.8),'#d8fff6',4,9,.3);for(let i=0;i<12;i++)fx({tp:11,p:p.clone().add(new V((Math.random()-.5)*1.6,Math.random()*1.8,(Math.random()-.5)*1.6)),c:i%2?'#7dffe0':'#ffffff',s:.12,vida:.45,vel:new V(0,2.4,0)});son('revela',p);
   const alto=y=>new V(0,y,0).applyQuaternion(Q).add(p);
   if(D.k==='x')return crearSenuelo(p,an,D,mia,eq,1);
-  if(D.k==='a'){if(!mia)return;const a=crearArma(D.t,0,-60,0);a.extra=true;a.trae=0;if(D.t==='camara')a.cargas=1;armas.push(a);a.quieto=false;{const f=figura(D);f.mover(p,1,Q);a.obj.position.copy(f.obj.position);a.obj.quaternion.copy(Q);f.quitar();}a.flota=true;a.vel.set(0,0,0);return a;}
-  if(D.k==='m'){crearMunicion(D.t,alto(.2),true);return;}
-  if(D.k==='f'){if(mia)frutaExtra(alto(.11));return;}
+  if(D.k==='a'){if(!mia)return;const a=crearArma(D.t,0,-60,0);a.extra=true;a.trae=0;if(D.t==='camara')a.cargas=1;armas.push(a);a.quieto=false;{const f=figura(D);f.mover(p,1,Q);a.obj.position.copy(f.obj.position);a.obj.quaternion.copy(Q);f.quitar();}a.flota=!D.cae;a.vel.fromArray(D.v0||[0,0,0]);if(D.cae)a.sim=.001;return a;}
+  if(D.k==='m'){const c=crearMunicion(D.t,alto(.2),true);if(D.cae)c.vy=0;return;}
+  if(D.k==='f'){if(mia){const c=frutaExtra(alto(.11));if(D.cae)c.vuela=new V().fromArray(D.v0||[0,0,0]);}return;}
   if(D.k==='p'){const o=new THREE.Group().add(esfera(D.t,.13)),r=rotulo(NOMBRE[D.t],'#ffffff',1);o.position.copy(alto(.15));r.position.y=.42;o.add(r);scene.add(o);D.id=D.id||'P'+TOK+(++nItem);const q={tipo:D.t,obj:o,t:0,y:p.y+.15,rot:r,extra:true,nid:D.id};poderes.push(q);objHab.push({t:40,paso(){},fin(){scene.remove(o);const i=poderes.indexOf(q);if(i>=0)poderes.splice(i,1);}});return;}
   if(D.k==='d'){if(mia)crearDon(D.t,alto(.23),true);return;}
   if(D.k==='cp'){if(mia)soltarCapsula(p);return;}
   if(D.k==='u'){const q=crearIngenio(D.t,p.clone().setY(p.y+(INGENIOS[D.t].copiaY||0)),INGENIOS[D.t].solidos?Math.round(an/1.5708)*1.5708:an,1,true,{...(D.id?{id:D.id}:{}),par:D.par,...(D.co?{col:new THREE.Color(D.co)}:{})});D.id=q.id;copiasU.push(q);const o={t:60,paso(){if(!ingenios.includes(q))this.t=0;},fin(){if(ingenios.includes(q))quitarIngenio(q);const i=copiasU.indexOf(q);if(i>=0)copiasU.splice(i,1);}};objHab.push(o);anotarCopia({ok:()=>ingenios.includes(q)&&o.t>0,quita(){o.t=0;},o},D,p,an,Q,eq,duen,mia);return q;}
-  if(D.k==='b'){const b=crearBarril(D.t,p,true,D.id);b.obj.position.copy(alto(.5));b.obj.quaternion.copy(Q);b.casa.copy(b.obj.position);D.id=b.id;anotarCopia({ok:()=>cosas.includes(b)&&!b.fin,quita(){deshacerCosa(b);}},D,p,an,Q,eq,duen,mia);return;}
-  if(D.k==='o'){const b=crearBola(p,true,undefined,D.id);D.id=b.id;anotarCopia({ok:()=>cosas.includes(b)&&!b.fin,quita(){deshacerCosa(b);},p:()=>b.obj.position.clone().setY(b.obj.position.y-1.35)},D,p,an,Q,eq,duen,mia);return;}
+  if(D.k==='b'){const b=crearBarril(D.t,p,true,D.id);b.obj.position.copy(alto(.5));b.obj.quaternion.copy(Q);b.casa.copy(b.obj.position);D.id=b.id;
+    if(D.cae){const L=soltarCuerpo({h:new V(.335,.49,.335),cil:true,metal:true,c:b.obj.position.clone(),q:Q.clone(),v:new V().fromArray(D.v0||[0,0,0]),mia,id:D.id,yo:b,vivo:()=>cosas.includes(b)&&!b.fin,mueve(L){b.obj.position.copy(L.c);b.obj.quaternion.copy(L.q);b.casa.copy(L.c);Q.copy(L.q);p.set(0,-.5,0).applyQuaternion(L.q).add(L.c);},duerme(){D.z=1;D.v0=undefined;},despierta(){D.z=0;}});if(D.z)dormirL(L);}
+    anotarCopia({ok:()=>cosas.includes(b)&&!b.fin,quita(){deshacerCosa(b);}},D,p,an,Q,eq,duen,mia);return;}
+  if(D.k==='o'){const b=crearBola(p,true,undefined,D.id);D.id=b.id;if(D.cae)b.v.fromArray(D.v0||[0,0,0]);else b.fija=true;anotarCopia({ok:()=>cosas.includes(b)&&!b.fin,quita(){deshacerCosa(b);},p:()=>b.obj.position.clone().setY(b.obj.position.y-1.35)},D,p,an,Q,eq,duen,mia);return;}
   // el resto dura un rato
   if(D.k==='g'&&!OBJ[D.i])return;const f=hacerFigura(D),C={f,s:{n:D.n||'Copia',D},cj:[],mia};scene.add(f.obj);C.de=duen;copias.push(C);
-  C.vida=D.k==='w'?3:Math.max(f.T.x,f.T.y,f.T.z)>9?6:Math.max(f.T.x,f.T.y,f.T.z)>2?2:1;let nac=0,listo=false,extra=null;const esAuto=D.k==='g'&&OBJ[D.i].n==='Auto',nom=D.k==='g'?OBJ[D.i].n:'';
+  C.vida=D.k==='w'?3:Math.max(f.T.x,f.T.y,f.T.z)>9?6:Math.max(f.T.x,f.T.y,f.T.z)>2?2:1;let nac=0,listo=false,extra=null,libre=null;const esAuto=D.k==='g'&&OBJ[D.i].n==='Auto',nom=D.k==='g'?OBJ[D.i].n:'';
   const solido=()=>{listo=true;
     if(f.P){const L=f.P.map(b=>({b,or:b.corte||b.orig||(b.orig=cuna(b))})).map(q=>({...q,v:q.or.s[0]*q.or.s[1]*q.or.s[2]})).sort((a,b)=>b.v-a.v).slice(0,Math.max(f.T.x,f.T.y,f.T.z)>9?46:26);for(const {b,or} of L){if(Math.max(...or.s)<.12)continue;
       const h=new V(...or.s.map(v=>Math.max(.025,v/2))),c=new V(...or.c).sub(f.c0).applyQuaternion(Q).add(p),w=envoltura(h,Q),q=caja(c.x,c.y,c.z,w.x*2,w.y*2,w.z*2,b.color,false,true,true),R=b.red&&!b.corte?b.red:null;q.fijo=false;q.oculto=true;q.temporal=true;q.tipo=b.tipo;q.copia=C;girarCaja(q,c,Q,h,R&&{r:R.r,m:R.m,ch:R.ch,cx:R.cx-or.c[0],cz:R.cz-or.c[2],hx:R.hx,hz:R.hz});C.cj.push(q);}}
@@ -463,8 +511,11 @@ function crearCopia(D,p,an,mia,eq,q0,de0){
     if(D.k==='r'){const h=f.s*1.45,q={x:p.x,z:p.z,y:p.y+h,r:Math.max(.55,f.s*1.05),w:-1};rebotes.push(q);extra=()=>{const i=rebotes.indexOf(q);if(i>=0)rebotes.splice(i,1);};}
     
     if(nom==='Árbol'&&mia)frutaExtra(alto(f.T.y+.2)).vuela=new V(.8,2,.6);
-    if(esAuto){const q=alto(.3);son('bloque',q);son('metal',q,1,.6);onda(q,'#c8d4e4',2.6);marcar('tierra',q,1.4);for(let i=0;i<10;i++){const a=i*.63;fx({tp:8,p:q.clone().add(new V(Math.cos(a),0,Math.sin(a))),c:'#b9b0a4',s:.5,s1:1.7,vida:.8,vel:new V(Math.cos(a)*4,.8,Math.sin(a)*4),a:.55,add:0});}if(mia){golpeBase(q,2.6,40,new Set(),false,0);empujarBots(q,3,8);}}};
-  C.o={t:sandbox?180:45,paso(t,dt){nac=Math.min(1,nac+dt*3.4);const e=1-Math.pow(1-nac,3);if(!listo&&nac>=1)solido();const u=e*(1+.06*Math.sin(nac*3.14));f.F.value=Math.max(0,.6*(1-nac));f.mover(p,Math.max(.01,u)*Math.min(1,this.t*3),Q);if(D.k==='q'){f.obj.position.y+=Math.sin(t*2)*.05;if(!C.cura&&ESPECIES[D.e].n==='Ciervo espiritual')for(const m of manos)if(m.pad&&posMano(m).distanceTo(f.obj.position.clone().add(new V(0,.7,0)))<.6){C.cura=1;curar(20);pulso(m,.4,90);son('santuario',p,.6);}}
+    if(esAuto&&!D.cae){const q=alto(.3);son('bloque',q);son('metal',q,1,.6);onda(q,'#c8d4e4',2.6);marcar('tierra',q,1.4);for(let i=0;i<10;i++){const a=i*.63;fx({tp:8,p:q.clone().add(new V(Math.cos(a),0,Math.sin(a))),c:'#b9b0a4',s:.5,s1:1.7,vida:.8,vel:new V(Math.cos(a)*4,.8,Math.sin(a)*4),a:.55,add:0});}if(mia){golpeBase(q,2.6,40,new Set(),false,0);empujarBots(q,3,8);}}};
+  if(D.cae){const h=f.T.clone().multiplyScalar(.5);libre=soltarCuerpo({h,c:alto(h.y),q:Q.clone(),v:new V().fromArray(D.v0||[0,0,0]),mia,id:D.id,yo:C,metal:nom!=='Banco'&&nom!=='Jardinera'&&nom!=='Puesto de mercado',vivo:()=>C.o.t>0&&copias.includes(C),cae(){C.o.t=0;},
+    mueve(L){Q.copy(L.q);p.set(0,-h.y,0).applyQuaternion(L.q).add(L.c);},duerme(){D.z=1;D.v0=undefined;},
+    despierta(){D.z=0;if(!listo)return;listo=false;const l=C.cj.splice(0);for(const b of l)if(!b.ido)quitarCaja(b);extra?.();extra=null;C.vive=null;}});if(D.z)dormirL(libre);}
+  C.o={t:sandbox?180:45,paso(t,dt){nac=Math.min(1,nac+dt*3.4);const e=1-Math.pow(1-nac,3);if(!listo&&nac>=1&&(!libre||libre.quieto))solido();const u=e*(1+.06*Math.sin(nac*3.14));f.F.value=Math.max(0,.6*(1-nac));f.mover(p,Math.max(.01,u)*Math.min(1,this.t*3),Q);if(D.k==='q'){f.obj.position.y+=Math.sin(t*2)*.05;if(!C.cura&&ESPECIES[D.e].n==='Ciervo espiritual')for(const m of manos)if(m.pad&&posMano(m).distanceTo(f.obj.position.clone().add(new V(0,.7,0)))<.6){C.cura=1;curar(20);pulso(m,.4,90);son('santuario',p,.6);}}
       if(nom==='Farola'&&listo)luz(alto(f.T.y*.92),'#ffd9a0',2.4,7);if(listo&&(C.cj.some(b=>b.ido)||C.vive&&!C.vive()))this.t=0;},
     fin(){f.quitar();extra?.();for(const b of C.cj)if(!b.ido)quitarCaja(b);const i=copias.indexOf(C);if(i>=0)copias.splice(i,1);if(limpiando)return;const c=alto((f.T?.y||1)*.5);for(let k=0;k<12;k++)fx({tp:k%3?11:8,p:c.clone().add(alAzar(.5)),c:k%2?'#7dffe0':'#ffffff',s:.14,s1:k%3?0:.8,vida:.5,vel:alAzar(2.4),g:3});son('burbuja_pop',c,.7);}};objHab.push(C.o);anotarCopia({ok:()=>copias.includes(C)&&C.o.t>0,quita(){C.o.t=0;},grande:Math.max(f.T.x,f.T.y,f.T.z)>9,o:C.o},D,p,an,Q,eq,duen,mia);return C;
 }

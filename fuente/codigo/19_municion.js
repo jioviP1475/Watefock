@@ -198,6 +198,7 @@ function recogerMunicion(c){
 function pasoMunicion(dt){
   const c=cabeza(),no=bloqueado();for(let i=municiones.length-1;i>=0;i--){const q=municiones[i];
     if(!q.on){if(q.extra)quitarMunicion(q);else if(sandbox&&(q.v-=dt)<=0)q.on=true;continue;}
+    if(q.vy!==undefined){const s=suelo(q.p).y+.42;q.vy-=9.8*dt;q.p.y+=q.vy*dt;if(q.p.y<=s){q.p.y=s;if(q.vy<-2){q.vy*=-.3;son('metal',q.p,.4,1.2);}else q.vy=undefined;}} // copia soltada: cae al piso
     q.f+=dt;const l=q.p.distanceTo(c);q.obj.visible=l<32&&!q.tapa;if(!q.obj.visible)continue;q.m.rotation.y=q.f*.7;q.obj.position.y=q.p.y+Math.sin(q.f*2)*.04;q.s.visible=l<6.5;q.h.visible=l>4&&l<30;
     if(no||muerto>0||l>2.6)continue;let m=null;for(const o of manos)if(o.pad&&posMano(o).distanceTo(q.obj.position)<.42)m=o;if(!m&&Math.hypot(c.x-q.p.x,c.z-q.p.z)<.75&&c.y>q.p.y-.4&&c.y-q.p.y<2)m=manos.find(o=>o.arma)||manos[0];if(m&&recogerMunicion(q)){pulso(m,.45,45);if(q.extra)quitarMunicion(q);}}
 }
