@@ -1,4 +1,4 @@
-const VERSION=23;
+const VERSION=24;
 const V=THREE.Vector3;
 for(const n of ['ShaderMaterial','MeshBasicMaterial']){const B=THREE[n];THREE[n]=function(p){const m=new B(p);m.forceSinglePass=true;return m;};} // transparente de dos caras: una sola pasada
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
