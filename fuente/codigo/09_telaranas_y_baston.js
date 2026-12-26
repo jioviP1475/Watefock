@@ -7,7 +7,13 @@ function texturaTexto(t,c){
   g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=11;g.strokeStyle='#070a1c';g.strokeText(t,256,50);g.fillStyle=c;g.fillText(t,256,50);
   return texTexto[k]=new THREE.CanvasTexture(v);
 }
-function rotulo(t,c,ancho){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texturaTexto(t,c),depthWrite:false}));s.scale.set(ancho,ancho*.1875,1);return s;}
+var letreros;
+function rotulo(t,c,ancho){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texturaTexto(t,c),depthWrite:false}));s.scale.set(ancho,ancho*.1875,1);(letreros=letreros||[]).push(s);return s;}
+// ---------- Los letreros no se escriben encima del marcador ----------
+const MARC={x0:-.545,x1:-.185,y0:.06,y1:.295},_eM=new V(),_qM=new THREE.Quaternion(),_wM=new V();
+function sobreMarcador(p,sx,sy){if(!cartel.visible)return null;_qM.copy(rig.quaternion).multiply(camera.quaternion).invert();_eM.copy(p).sub(cabeza()).applyQuaternion(_qM);const z=-_eM.z;if(z<.1)return null;const x=_eM.x/z,y=_eM.y/z,w=sx*.5/z,h=sy*.42/z;return x+w>MARC.x0&&x-w<MARC.x1&&y+h>MARC.y0&&y-h<MARC.y1?{z,x,y,w,h}:null;}
+function esquivaMarcador(s){const o=sobreMarcador(s.position,s.scale.x,s.scale.y);if(!o)return;_eM.set(o.x*o.z,(MARC.y0-o.h-.012)*o.z,-o.z).applyQuaternion(_qM.invert());s.position.copy(_eM).add(cabeza());} // los de la cámara y el Sandbox bajan un poco
+let letT=0;function pasoLetreros(dt){letT-=dt;const lim=letT<0;if(lim)letT=5;for(let i=(letreros||[]).length-1;i>=0;i--){const s=letreros[i];if(lim){let a=s;while(a.parent)a=a.parent;if(a!==scene){letreros.splice(i,1);continue;}}if(!s.visible||s.parent&&!s.parent.visible)continue;s.getWorldPosition(_wM);s.material.visible=!sobreMarcador(_wM,s.scale.x,s.scale.y);}} // los de los objetos se ocultan mientras quedan detrás
 function flotar(p,t,c,tam=.8,dur=1){
   if(flotantes.length>=14)scene.remove(flotantes.shift().s);
   const claro='#'+new THREE.Color(c).lerp(new THREE.Color('#ffffff'),.55).getHexString(),s=rotulo(t,claro,tam*3);

@@ -126,7 +126,7 @@ armas.forEach(colocar);armas.forEach((a,i)=>a.nid='a'+i);frutas.forEach((f,i)=>f
 
 let inv=[null,null,null],sel=0,selListo=true,sandbox=false;
 const lienzo=document.createElement('canvas');lienzo.width=512;lienzo.height=320;let aviso='',avisoT=0,muertes=0;
-function avisar(t){aviso=t;avisoT=3.5;marcador();}
+function avisar(t){aviso=t;avisoT=t.length>40?5:3.5;marcador();}
 const tex=new THREE.CanvasTexture(lienzo);
 const cartel=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));
 cartel.position.set(-.292,.142,-.8);cartel.scale.set(.272,.17,1);cartel.renderOrder=9;camera.add(cartel);
@@ -146,7 +146,9 @@ function marcador(){
     if(o){g.fillStyle=c;g.beginPath();g.arc(x+22,195,8,0,7);g.fill();}g.textAlign='center';g.fillStyle=o?'#ffffff':'#7482ae';escribir(g,o?NOMBRE[o.tipo]:'Libre',x+(o?92:81),o?.listo?187:196,o?120:140,21);
     if(o?.listo){g.fillStyle='#ffe27a';escribir(g,'LISTO',x+92,208,120,15);}
   });
-  if(aviso){caja(6,230,500,46,13,'#0b1022e0');g.fillStyle='#ffe27a';g.textAlign='center';escribir(g,aviso,256,254,480,26);}
+  if(aviso){ // un aviso largo va en dos líneas, con la letra igual de grande
+    g.font='bold 26px sans-serif';let l=aviso.split('\n');if(l.length<2&&g.measureText(aviso).width>484){const w=aviso.split(' ');let mj=1e9;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' '),m=Math.max(g.measureText(a).width,g.measureText(b).width);if(m<mj){mj=m;l=[a,b];}}}
+    caja(6,230,500,l.length>1?84:46,13,'#0b1022e0');g.fillStyle='#ffe27a';g.textAlign='center';l.forEach((t,i)=>escribir(g,t,256,(l.length>1?253:254)+i*37,484,26));}
   tex.needsUpdate=true;
 }
 const matBalaE=new THREE.MeshBasicMaterial({color:0xff4d5e}),balas=[],balaGeo=new THREE.SphereGeometry(.018,8,6).scale(1,1,30),balaMat=new THREE.MeshBasicMaterial({color:0xfff27a});

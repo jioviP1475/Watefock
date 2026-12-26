@@ -172,15 +172,16 @@ function fantasma(t,n){
   return {obj:g,T,mover(p,e=1,q){g.position.copy(p);g.quaternion.copy(q);},quitar(){g.removeFromParent();for(const q of mi){q.geometry.dispose();q.material.dispose();}}};
 }
 const obraV=(()=>{const g=new THREE.Group(),m=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x7dffe0,transparent:true,opacity:.95,fog:false})),t=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false,transparent:true,fog:false})),h=new THREE.Mesh(tubo,new THREE.MeshBasicMaterial({color:0x7dffe0,transparent:true,opacity:.6,fog:false}));m.renderOrder=11;t.renderOrder=12;h.frustumCulled=m.frustumCulled=false;g.add(m,t,h);g.visible=false;scene.add(g);return {g,m,t,h,n:''};})();
-function rotuloObra(n,p,c='#7dffe0'){const t=obraV.t;if(obraV.n!==n+c){obraV.n=n+c;t.material.map=texturaTexto(n,c);t.material.needsUpdate=true;}const l=p.distanceTo(cabeza());t.visible=true;t.position.copy(p);t.scale.set(Math.max(.34,l*.30),Math.max(.0635,l*.056),1);}
+function rotuloObra(n,p,c='#7dffe0'){const t=obraV.t;if(obraV.n!==n+c){obraV.n=n+c;t.material.map=texturaTexto(n,c);t.material.needsUpdate=true;}const l=p.distanceTo(cabeza());t.visible=true;t.position.copy(p);t.scale.set(Math.max(.34,l*.30),Math.max(.0635,l*.056),1);esquivaMarcador(t);}
 const _yO=new THREE.Quaternion();
 function cajaObra(t,T,p,y,b=new THREE.Box3()){const a=giroDe(t,y),c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),k=t==='auto'&&Math.abs(Math.cos(y))>.7?[T.z,T.x]:t==='auto'?[T.x,T.z]:[c*T.x+s*T.z,s*T.x+c*T.z];b.min.set(p.x-k[0]/2,p.y,p.z-k[1]/2);b.max.set(p.x+k[0]/2,p.y+T.y,p.z+k[1]/2);return b;}
 function empezarObra(m,t,d){
-  if(obra.m)cancelarObra();const mv=!!d;d=d||{c:t,y:giroCuerpo(),n:Math.floor(Math.random()*9)};
+  if(obra.m)cancelarObra();const mv=!!d;if(!mv&&t!=='charco'&&t!=='goma'&&misObras()>=20){avisar('Ya pusiste 20 objetos: quita uno para poner otro');son('error');pulso(m,.3,60);return;}d=d||{c:t,y:giroCuerpo(),n:Math.floor(Math.random()*9)};
   Object.assign(obra,{m,t,d,modo:mv?'mano':'gatillo',y:d.y,f:fantasma(t,d.n),vp:null,x:true,paso:false});const T=obra.f.T;
-  obra.dis=mv?Math.max(.8,new V().fromArray(d.p).setY(d.p[1]+T.y/2).distanceTo(posMano(m))):Math.max(4,Math.min(22,Math.max(T.x,T.z)*1.1+4));obra.lim=mv?obra.dis:22;scene.add(obra.f.obj);
+  obra.dis=mv?Math.max(.8,new V().fromArray(d.p).setY(d.p[1]+T.y/2).distanceTo(posMano(m))):Math.max(4,Math.min(22,Math.max(T.x,T.z)*1.1+4));obra.lim=mv?obra.dis:22;holo(obra.f);scene.add(obra.f.obj);
   avisar(mv?'Suelta el agarre para dejarlo · A o X: quitar':'Gatillo: colocar · palanca: girar y alejar · A o X: cancelar');
 }
+const misObras=()=>[...hechas.keys(),...ocupadas.keys()].filter(h=>h.startsWith('s'+TOK+'_')&&(ocupadas.has(h)||quedaH(h))).length; // lo destruido no cuenta; lo que otro lleva en la mano, sí
 function finObra(){if(obra.f)obra.f.quitar();obra.f=obra.m=obra.d=null;obra.t=obra.modo='';obraV.g.visible=false;}
 // Dónde queda: sobre lo que apuntas, pegado a la pared o en el aire, siempre por fuera de los muros y nunca encima de ti
 function apuntarObra(){
@@ -193,7 +194,7 @@ function apuntarObra(){
 function dejarObra(){ // coloca lo que llevas y lo cuenta a los demás
   const O=obra,m=O.m,t=O.t,p=apuntarObra().clone(),y=O.y,d={...O.d,c:t,y:+y.toFixed(3),an:+giroDe(t,y).toFixed(4),p:F3(p.toArray())},mv=!!O.d.h;delete d.p0;finObra();pulso(m,.7,60);son('suelta',p);
   if(t==='charco'){crearZona('agua',p,3.6);return;}
-  if(t==='auto')d.e=Math.abs(Math.cos(y))>.7?1:0;if(mv)d.mv=1;else{d.h='s'+TOK+(++nCap);if(t.startsWith('barril')||t==='bola')d.id=(t==='bola'?'g':'b')+TOK+'x'+(++nCap);else if(t.startsWith('ig:')){d.p[1]=+(d.p[1]+(INGENIOS[t.slice(3)].copiaY||0)).toFixed(3);d.id='x'+TOK+'_'+(++nIng);}}
+  if(t==='auto')d.e=Math.abs(Math.cos(y))>.7?1:0;if(mv)d.mv=1;else if(t==='goma');else{d.h='s'+TOK+'_'+(++nCap);if(t.startsWith('barril')||t==='bola')d.id=(t==='bola'?'g':'b')+TOK+'x'+(++nCap);else if(t.startsWith('ig:')){d.p[1]=+(d.p[1]+(INGENIOS[t.slice(3)].copiaY||0)).toFixed(3);d.id='x'+TOK+'_'+(++nIng);}}
   if(mv&&t.startsWith('ig:'))d.p[1]=+(d.p[1]+(INGENIOS[t.slice(3)].copiaY||0)).toFixed(3);
   enviar({t:'sb',pon:d});ponerCosa(d,true);
 }
