@@ -40,7 +40,7 @@ function montar(modo){
   else if(modo==='inventario'){panel.w=1080;panel.h=600;L=[...inv.map((o,i)=>({k:'casilla',i,n:o?NOMBRE[o.tipo]:'Libre',sub:o?DESC[o.tipo]:'Guarda algo con B o Y',c:o?(COLOR[o.tipo]||'#e8334f'):'#46506f',x:30+i*345,y:110,w:330,h:270})),
       ...inv.map((o,i)=>({k:'tirar',i,n:o?'Tirar':'',c:'#ff6a7a',x:30+i*345,y:392,w:330,h:70,off:!o})),{k:'volver',n:'Volver',c:'#9aa4b8',x:30,y:490,w:500,h:80},{k:'cerrar',n:'Continuar jugando',c:'#7fe9ff',x:550,y:490,w:500,h:80}];}
   else if(modo==='guia'){panel.w=1300;panel.h=880;L=[{k:'pag',d:-1,n:'Anterior',c:'#9aa4b8',x:30,y:790,w:300,h:70,off:panel.pag===0},{k:'pag',d:1,n:'Siguiente',c:'#7fe9ff',x:350,y:790,w:300,h:70,off:panel.pag===GUIA.length-1},{k:'volver',n:'Volver',c:'#9aa4b8',x:970,y:790,w:300,h:70}];}
-  else if(modo==='tutorial'){panel.w=940;panel.h=600;const u=tuto.i===PASOS.length-1;L=[{k:'tant',n:'Anterior',c:'#9aa4b8',x:24,y:508,w:210,h:70,off:tuto.i===0},{k:'tsig',n:u?'Terminar':'Siguiente',c:'#7fe9ff',x:246,y:508,w:250,h:70},{k:'tsaltar',n:'Saltar tutorial',c:'#ff8a1f',x:640,y:508,w:276,h:70}];}
+  else if(modo==='tutorial'){panel.w=940;panel.h=600;const u=tuto.i===PASOS.length-1;L=[{k:'tant',n:'Anterior',c:'#9aa4b8',x:24,y:508,w:176,h:70,off:tuto.i===0},{k:'tsig',n:u?'Terminar':'Siguiente',c:'#7fe9ff',x:212,y:508,w:220,h:70},{k:'taqui',n:'Traer aquí',c:'#ffe27a',x:444,y:508,w:220,h:70},{k:'tsaltar',n:'Saltar tutorial',c:'#ff8a1f',x:676,y:508,w:240,h:70}];}
   panel.celdas=L;panel.sobre=-1;
   if(!panel.plano)crearPanel();
   panel.plano.scale.set(panel.w/E,panel.h/E,1);panel.tex.repeat.set(panel.w/1400,panel.h/896);panel.tex.offset.set(0,1-panel.h/896);
@@ -319,7 +319,9 @@ function pintarPanel(){
 }
 const pintarMenu=pintarPanel;
 function colocarPanel(d=1.35,lado=0,baja=0){const y=giroCuerpo(),c=cabeza();panel.g.position.copy(c).add(new V(lado,0,-d).applyAxisAngle(ARRIBA,y));panel.g.position.y=c.y+baja;panel.g.rotation.y=Math.atan2(c.x-panel.g.position.x,c.z-panel.g.position.z);}
-function abrirPanel(modo){montar(modo);panel.g.visible=true;cartel.visible=modo==='tutorial'&&PASOS[tuto.i].hud;pausado=!['tutorial','explica','fin'].includes(modo);if(modo==='tutorial')colocarPanel(1.35,-.62,bajaTuto());else colocarPanel();son('abre');}
+// La ficha del tutorial se queda quieta en el mundo, de frente a donde la leíste
+function traerTutorial(){const y=giroCuerpo(),w=rayar(cabeza(),new V(0,0,-1).applyAxisAngle(ARRIBA,y),1.9);colocarPanel(w?Math.max(.75,w.distance-.2):1.6,0,bajaTuto());tuto.lejos=tuto.fuera=0;tuto.hud=!!PASOS[tuto.i].hud;}
+function abrirPanel(modo){const sigue=modo==='tutorial'&&panel.g?.visible&&panel.modo==='tutorial'&&tuto.hud===!!PASOS[tuto.i].hud;montar(modo);panel.g.visible=true;cartel.visible=modo==='tutorial'&&!!PASOS[tuto.i].hud;pausado=!['tutorial','explica','fin'].includes(modo);if(modo!=='tutorial')colocarPanel();else if(!sigue)traerTutorial();son('abre');}
 function cambiarPanel(modo){montar(modo);panel.g.visible=true;cartel.visible=false;pausado=true;}
 function cerrarPanel(){pausado=false;if(tuto.on){abrirPanel('tutorial');return;}panel.g.visible=false;cartel.visible=true;marcador();}
 function abrirMenu(v){if(v&&sandbox)abrirPanel('objetos');else if(panel.g.visible)cerrarPanel();}
@@ -387,6 +389,7 @@ function elegir(m,c){
   else if(k==='tirar'){inv[c.i]=null;marcador();return montar('inventario');}
   else if(k==='tant'){pasoTutorial(tuto.i-1);return;}
   else if(k==='tsig'){tuto.i===PASOS.length-1?terminarTutorial():pasoTutorial(tuto.i+1);return;}
+  else if(k==='taqui'){traerTutorial();return;}
   else if(k==='tsaltar'){terminarTutorial();return;}
   cerrarPanel();
 }
@@ -415,11 +418,10 @@ function pasoPanel(dt){
   tuto.t+=dt;const p=PASOS[tuto.i];
   if(!tuto.hecho&&p.ok&&tuto.t>.8&&p.ok()){tuto.hecho=true;tuto.fin=2.2;son('logro');manos.forEach(m=>pulso(m,.8,120));pintarPanel();}
   if(tuto.hecho&&(tuto.fin-=dt)<0&&tuto.i<PASOS.length-1){pasoTutorial(tuto.i+1);return;}
-  // la ficha te acompaña, a la izquierda para no estorbar
-  const y=giroCuerpo(),c=cabeza(),m=c.clone().add(new V(-.62,bajaTuto(),-1.35).applyAxisAngle(ARRIBA,y)),l=m.distanceTo(panel.g.position);
-  if(l>.75)tuto.mueve=true;if(l<.06)tuto.mueve=false;
-  if(tuto.mueve||l>3)panel.g.position.lerp(m,l>3?1:1-Math.exp(-6*dt));
-  panel.g.rotation.y=Math.atan2(c.x-panel.g.position.x,c.z-panel.g.position.z);
+  // no sigue la mirada: solo reaparece delante si te alejas más de 3 m o si pasa 4 s fuera de tu vista. Nunca en pleno vuelo, para no taparte
+  const v=panel.g.position.clone().sub(cabeza()),l=v.length(),a=new V(0,0,-1).applyQuaternion(rig.quaternion.clone().multiply(camera.quaternion)).angleTo(v);
+  tuto.lejos=l>3?(tuto.lejos||0)+dt:0;tuto.fuera=a>.85?(tuto.fuera||0)+dt:0;
+  if((tuto.lejos>.3||tuto.fuera>4)&&vel.lengthSq()<9)traerTutorial();
 }
 
 
