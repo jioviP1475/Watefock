@@ -134,8 +134,29 @@ function jalarRed(m,dt){
   }
   if(k<1&&q>-.4&&enSuelo<=0){const t=g.addScaledVector(a,-q);vel.addScaledVector(t,1.05*v*v*(1-k)*THREE.MathUtils.smoothstep(q,-.4,-.05)*dt*(m.gir=Math.max(0,(m.gir??1)-v*dt*.5)));} // mover el brazo de lado inclina la trayectoria
 }
+// ---------- Dos telarañas hacia lados distintos: quedas colgado entre las dos ----------
+// Cada una es un resorte con amortiguación. Con una sola, o con las dos hacia el mismo lado, no cambia nada.
+// w: 0 = como siempre, 1 = resortes. Entra poco a poco tras 0,25 s con las dos puestas, así encadenar balanceos sigue igual.
+const parRed={t:0,w:0,act:0,aire:0},K_PAR=42,PRE_PAR=1.1;
+function pasoPar(redes,dt){
+  if(redes.length!==2){parRed.t=parRed.w=parRed.act=parRed.aire=0;return;}
+  const [a,b]=redes,da=a.red.clone().sub(posMano(a)).normalize(),db=b.red.clone().sub(posMano(b)).normalize(),s=THREE.MathUtils.smoothstep;
+  parRed.t+=dt;parRed.aire=enSuelo>0?0:parRed.aire+dt;const w=s(parRed.t,.25,.65)*s(-da.dot(db),-.45,0);if(w>=.5&&parRed.w<.5)for(const m of redes){if(m.cedida||m.largo>posMano(m).distanceTo(m.red))m.largo=Math.max(1.4,posMano(m).distanceTo(m.red));m.cedida=false;}parRed.w=w;
+  if(!w)return;let act=0;
+  for(const [m,o,d] of [[a,b,da],[b,a,db]]){ // jalar una la acorta y afloja la otra: te mueves hacia su ancla y te quedas ahí
+    const v=-m.hv.dot(d),r=Math.max(v>.8?v*4.5:0,m.recoge||0)*w*dt;act=Math.max(act,THREE.MathUtils.clamp((m.hv.length()-.7)/1.5,0,1),(m.recoge||0)/8);
+    if(r>0&&m.largo>1.8){m.largo-=Math.min(r,m.largo-1.8);if(!o.recoge)o.largo=Math.min(90,o.largo+r);}}
+  parRed.act=Math.max(act,parRed.act-dt*2);
+}
+function resortes(dt){ // tiran de verdad y frenan lo que sobra: quieto con las manos quietas, vivo si las mueves
+  const w=parRed.w,pre=PRE_PAR*THREE.MathUtils.smoothstep(parRed.aire,.1,.6);let tira=false;
+  for(const m of manos)if(m.red){const d=m.red.clone().sub(posMano(m)),l=d.length();d.divideScalar(Math.max(.01,l));const e=l-m.largo+pre;if(e<=0)continue;tira=true;vel.addScaledVector(d,(Math.min(70,K_PAR*e)-Math.max(-60,Math.min(60,7*vel.dot(d))))*w*dt);}
+  if(!tira||enSuelo>0)return;const [a,b]=manos,n=b.red.clone().sub(a.red).cross(ARRIBA),q=n.length(); // hacia los lados las cuerdas largas casi no sujetan: vuelves al plano de las dos anclas
+  if(q>2)vel.addScaledVector(n.divideScalar(q),-Math.max(-14,Math.min(14,2.6*cabeza().sub(a.red).dot(n)))*w*dt);
+  vel.multiplyScalar(Math.exp(-dt*w*(3.7-3*parRed.act)));
+}
 function fuerzasRed(dt){
-  const redes=manos.filter(m=>m.red);for(const m of manos){gestoMano(m,dt);m.gir=Math.min(1,(m.gir??1)+dt*1.2);}
+  const redes=manos.filter(m=>m.red);for(const m of manos){gestoMano(m,dt);m.gir=Math.min(1,(m.gir??1)+dt*1.2);}pasoPar(redes,dt);
   if(!redes.length){if(enSuelo<=0&&!manos.some(m=>m.ancla)&&!alas&&relojJuego-sueltaT>.5)virar([.28,.4,.6][conf.asist]*dt);return;}
   for(const m of redes)jalarRed(m,dt);
   const c=cabeza();pisoT-=dt;if(pisoT<0){pisoT=.1;const h=rayar(c,new V(0,-1,0));pisoRed=h?h.point.y:0;}
@@ -144,30 +165,31 @@ function fuerzasRed(dt){
   if(enSuelo<=0&&vel.y<2&&redes.some(m=>m.red.y>c.y+1.2)){
     const radial=new V();redes.forEach(m=>radial.add(m.red.clone().sub(c).normalize()));radial.normalize();
     const d=r>2?plano:new V(0,0,-1).applyAxisAngle(ARRIBA,giroCuerpo()),t=d.clone().addScaledVector(radial,-d.dot(radial)),rap=vel.length();
-    if(t.lengthSq()>.05&&rap<[17,18,20][conf.asist])vel.addScaledVector(t.normalize(),(rap<8?6.5:3.4)*dt);
+    if(t.lengthSq()>.05&&rap<[17,18,20][conf.asist])vel.addScaledVector(t.normalize(),(rap<8?6.5:3.4)*(1-parRed.w)*dt);
   }
 }
 // La cuerda solo impide alejarte del ancla: nunca frena ni empuja. Lo que ibas a perder hacia afuera sigue por el arco
 function cuerdas(dt){
   const redes=manos.filter(m=>m.red);for(const m of manos)if(!m.red){m.recoge=0;m.lAnt=0;}if(!redes.length)return;
   const r0=vel.length(),aire=enSuelo<=0,L=redes.map(m=>{const d=m.red.clone().sub(posMano(m)),l=d.length();return {m,l,d:d.divideScalar(Math.max(.01,l)),w:0,tensa:false,cede:false};});
-  if(L.length===2&&r0>2.5){const u=vel.clone().divideScalar(r0);for(const q of L){const o=L.find(w=>w!==q);if(!o.m.cedida&&q.d.dot(u)<-.12&&(o.d.dot(u)>-.12||o.m.redT>q.m.redT))q.m.cedida=true;}} // con dos redes, la que quedó atrás suelta cuerda
+  if(parRed.w>=1){for(const {m} of L)m.recoge=boton(m,1)&&!m.arma&&!m.liana?Math.min(13,Math.max(4,m.recoge||0)+38*dt):Math.max(0,(m.recoge||0)-60*dt);resortes(dt);return;}if(parRed.w)resortes(dt);
+  if(L.length===2&&r0>2.5&&parRed.w<.5){const u=vel.clone().divideScalar(r0);for(const q of L){const o=L.find(w=>w!==q);if(!o.m.cedida&&q.d.dot(u)<-.12&&(o.d.dot(u)>-.12||o.m.redT>q.m.redT))q.m.cedida=true;}} // con dos redes, la que quedó atrás suelta cuerda
   for(const q of L){const m=q.m;m.recoge=boton(m,1)&&!m.arma&&!m.liana?Math.min(13,Math.max(4,m.recoge||0)+38*dt):Math.max(0,(m.recoge||0)-60*dt);
     if(m.recoge)m.cedida=false;q.cede=!!m.cedida;if(q.cede){m.largo=q.l;m.lAnt=0;if(q.l>95)soltarRed(m);continue;}
     if(aire&&q.l<m.largo-.25)m.largo=Math.max(q.l+.25,m.largo-11*dt); // la red recoge lo que sobra: no hay tirones al volver a tensarse
-    if(aire&&!m.recoge&&m.red.y>cabeza().y+2&&m.red.y-m.largo<pisoRed+1.7&&vel.y<4)q.w=Math.min(11,2+(pisoRed+1.7-m.red.y+m.largo)*3); // te levanta antes de rozar el piso
+    if(aire&&!m.recoge&&m.red.y>cabeza().y+2&&m.red.y-m.largo<pisoRed+1.7&&vel.y<4&&parRed.w<.5)q.w=Math.min(11,2+(pisoRed+1.7-m.red.y+m.largo)*3); // te levanta antes de rozar el piso
     q.w=Math.max(q.w,m.recoge);q.tensa=q.l>=m.largo-.04||q.w>0;
     if(aire&&q.w>0&&m.lAnt>q.l&&r0<22){const vr=vel.dot(q.d),t=vel.clone().addScaledVector(q.d,-vr);vel.copy(t.multiplyScalar(Math.min(1.02,m.lAnt/q.l))).addScaledVector(q.d,vr);}m.lAnt=q.l; // al acortarse, giras más rápido
   }
   const una=L.filter(q=>!q.cede).length===1,h=Math.hypot(vel.x,vel.z),lado=h>3?new V(-vel.z/h,0,vel.x/h):null,kl=[.86,.88,.92][conf.asist];
   for(const q of L){q.n=q.d.clone();if(una&&lado&&!q.m.recoge)q.n.addScaledVector(lado,-q.n.dot(lado)*kl).normalize();} // el ancla de una esquina sostiene sin arrastrarte contra su fachada
   for(let k=0;k<(L.length>1?4:1);k++)for(const q of L){if(!q.tensa||q.cede)continue;const v=vel.dot(q.n);if(v<q.w)vel.addScaledVector(q.n,q.w-v);}
-  const r1=vel.length();if(aire&&r1>.3&&r1<r0)vel.multiplyScalar(THREE.MathUtils.lerp(1,r0/r1,THREE.MathUtils.clamp((r1/r0-.18)/.4,0,1)));
+  const r1=vel.length();if(aire&&r1>.3&&r1<r0)vel.multiplyScalar(THREE.MathUtils.lerp(1,r0/r1,THREE.MathUtils.clamp((r1/r0-.18)/.4,0,1)*(1-parRed.w)));
   if(L.length===1){const q=L[0],t=q.tensa?r1*r1/Math.max(2,q.l)+9.8*q.d.y:0,m=q.m;if(t<(m.ten||0)&&m.sube&&m.ten>16)roce(m,Math.min(.3,.06+m.ten*.004),45);m.sube=t>=(m.ten||0);m.ten=t;} // un toque suave en el punto más fuerte del arco
 }
 // Corrige la posición sin tocar la velocidad
 function tensarRedes(dt){
-  const redes=manos.filter(m=>m.red);if(!redes.length)return;const mov=new V();
+  const redes=manos.filter(m=>m.red);if(!redes.length||parRed.w>=1)return;const mov=new V();
   for(const m of redes){const d=m.red.clone().sub(posMano(m)),l=d.length(),s=l-m.largo;
     if(m.recoge>0||s<-.05)m.largo=Math.max(1.4,Math.min(m.largo,l));if(s<=0)continue;if(s>.7){m.largo+=(s-.7);}
     mov.addScaledVector(d,Math.min(s,.7)*.3/l/redes.length);}
