@@ -18,12 +18,17 @@ function volar3(pos,v,rap,giro,dt,meta){
   v.setLength(rap);pos.addScaledVector(v,dt);if(pos.y<1)pos.y=1;
 }
 // Mientras dura el hechizo, el puntero de la mano que lo lanzó lo dirige
+// Una vez por sesión: qué se puede hacer con el gatillo
+const PISTA={dragon:'Mantén: caza · Suelta: vuelve y te protege',agua:'Mantén el gatillo: la resaca los trae hacia ti'};
 function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
+  if(tipo==='dragon_fin'){hechizos.forEach(h=>{if(!h.mia&&h.de===R)h.agota?.();});return;} // aviso por red: la guardia de su Dragón se agotó
   const de=R,ali=ajena&&esAliado(R),rumbo=destino.clone(); // solo se dirige mientras mantienes el gatillo; si lo sueltas sigue su último rumbo
   const guia=()=>{const g=ajena?de.meta?.m[mano]?.ap:manos[mano]?.guiando===h?manos[mano].apunte:null;if(g)ajena?rumbo.fromArray(g):rumbo.copy(g);return rumbo.clone();};
-  const golpeArea=(p,r,d,v,aj,hueco)=>{if(r>0&&d>0&&h.t>(h.tocaT||0)){h.tocaT=h.t+.22;son('toca_'+h.el,p,Math.min(1,.35+d/70));}if(!aj&&r>0)elemento(h.el,p,r,h,tipo!=='cohete'&&!(extra&&extra.n<.5));golpeBase(p,r,d,v,aj,hueco);};
+  const sigue=()=>ajena?!!de.meta?.m[mano]?.ap:manos[mano]?.guiando===h;
+  const golpeArea=(p,r,d,v,aj,hueco)=>{if(r>0&&d>0&&h.t>(h.tocaT||0)){h.tocaT=h.t+.22;son('toca_'+h.el,p,Math.min(1,.35+d/70));}if(!aj&&r>0)elemento(h.el,p,r,h,tipo!=='cohete'&&tipo!=='dragon'&&!(extra&&extra.n<.5));golpeBase(p,r,d,v,aj,hueco);};
   son('lanza_'+(tipo==='bolt'?extra.e:tipo),origen,tipo==='bolt'?.5+extra.n*.4:1);
   if(!ajena&&capa.t>0)golpeSombra=1;
+  if(!ajena&&PISTA[tipo]){avisar(PISTA[tipo]);PISTA[tipo]=null;}
   if(!ajena)enviar({t:'h',i:mano,k:tipo,o:origen.toArray(),d:destino.toArray(),x:extra});
   const vistos=new Set(),objs=[],color=COLOR[tipo];
   const crear=(geo,c,pos)=>{const o=new THREE.Mesh(geo,basico(c));o.position.copy(pos);scene.add(o);objs.push(o);return o;};
@@ -106,33 +111,86 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
       const alto=pos.clone().setY(3);
       if(!ajena&&hueco<0&&dentro(alto)){hueco=.4;golpeArea(alto,0,0,vistos,false,3);}
     };
-  }else if(tipo==='luz'||tipo==='dragon'){ // Disco solar que vuelve / dragón astral de escamas
-    const drag=tipo==='dragon',pos=origen.clone(),v=destino.clone().sub(origen).setLength(20),cola=[pos.clone()];let cab=null,partes;
-    if(drag){cab=cabezaDragon('#1fa58a');scene.add(cab);objs.push(cab);const ma=[fis('#25b595',.35,.42,.03,{vc:1,capa:16}),fis('#1a977c',.35,.42,.02,{vc:1,capa:16})];partes=Array.from({length:22},(_,i)=>{const o=new THREE.Mesh(geoEscama,ma[i%2]);o.scale.setScalar(.78*(1-i/26)*(i<3?.8+i*.07:1));scene.add(o);objs.push(o);return o;});}
-    else{const g=new THREE.Group();{const d=new THREE.Mesh(geoSello,matSol);d.scale.setScalar(1.62);d.rotation.x=-Math.PI/2;g.add(d);for(const [r,a] of [[1.12,.034],[.62,.022]]){const o=new THREE.Mesh(new THREE.TorusGeometry(r,a,6,44),matEnergia('#ffb02a'));o.rotation.x=Math.PI/2;g.add(o);}}scene.add(g);objs.push(g);partes=[g];}
-    let tic=0,vuelve=false;h.dur=drag?6:5;h.pos=pos;if(ajena)sello(tipo,origen,v,drag?.8:.5,.6);if(drag){0;0;}
+  }else if(tipo==='luz'){ // Disco solar que vuelve
+    const pos=origen.clone(),v=destino.clone().sub(origen).setLength(20),g=new THREE.Group();
+    {const d=new THREE.Mesh(geoSello,matSol);d.scale.setScalar(1.62);d.rotation.x=-Math.PI/2;g.add(d);for(const [r,a] of [[1.12,.034],[.62,.022]]){const o=new THREE.Mesh(new THREE.TorusGeometry(r,a,6,44),matEnergia('#ffb02a'));o.rotation.x=Math.PI/2;g.add(o);}}scene.add(g);objs.push(g);
+    let tic=0,vuelve=false;h.dur=5;h.pos=pos;if(ajena)sello(tipo,origen,v,.5,.6);
     h.paso=(t,dt)=>{
-      if(!drag&&!vuelve&&t>3.6){vuelve=true;vistos.clear();}
+      if(!vuelve&&t>3.6){vuelve=true;vistos.clear();}
       const casa=ajena?de.g.position.clone():posMano(manos[mano]);
-      volar3(pos,v,drag?19:24,drag?3.2:5,dt,vuelve?casa:guia());luz(pos,drag?'#3df0c0':'#ffe08a',5,15);
-      cola.unshift(pos.clone());if(cola.length>260)cola.pop();
-      if(drag){const on=i=>cola[Math.min(cola.length-1,Math.round(i))];cab.position.copy(pos);cab.lookAt(pos.clone().add(v));cab.scale.setScalar(Math.min(1.15,t*4));serpentea(cola,partes,.15,1.34,i=>Math.sin(t*8-i*.5)*.10*Math.min(1,i*.3));fx({tp:9,p:pos.clone().addScaledVector(v,.05),c:'#3df0c0',s:.5,vida:.4,vel:v.clone().multiplyScalar(.35)});emitir('dragon',on(20),1,1.5,.5);}
-      else{partes[0].position.copy(pos);partes[0].scale.setScalar(Math.min(1,Math.max(.2,pos.distanceTo(cabeza())/6.5)));partes[0].rotation.set(.35*Math.sin(t*3),t*22,0);fx({tp:14,p:pos.clone().add(alAzar(.9)),c:'#ffe27a',s:.3,vida:.3});}
+      volar3(pos,v,24,5,dt,vuelve?casa:guia());luz(pos,'#ffe08a',5,15);
+      g.position.copy(pos);g.scale.setScalar(Math.min(1,Math.max(.2,pos.distanceTo(cabeza())/6.5)));g.rotation.set(.35*Math.sin(t*3),t*22,0);fx({tp:14,p:pos.clone().add(alAzar(.9)),c:'#ffe27a',s:.3,vida:.3});
       tic-=dt;
-      if(tic<0){tic=.16;golpeArea(pos,drag?3:2.2,drag?55:45,vistos,ajena,!ajena&&dentro(pos)?(drag?3.6:2.4):0);}
+      if(tic<0){tic=.16;golpeArea(pos,2.2,45,vistos,ajena,!ajena&&dentro(pos)?2.4:0);}
       if(vuelve&&pos.distanceTo(casa)<1.2){h.dur=0;if(!ajena){pulso(manos[mano],1,120);son('disco_toma');}}
-      if(drag&&t>h.dur-.05){h.dur=0;explosion(pos,color,7);golpeArea(pos,6,55,vistos,ajena,5);0;}
     };
-  }else if(tipo==='agua'){ // Marea: una ola que rompe, moja la calle y arrastra
-    const pos=suelo(origen.clone()),dir=destino.clone().sub(origen).setY(0).normalize(),g=new THREE.Mesh(geoOla,matOla);g.renderOrder=3;scene.add(g);objs.push(g);let tic=0;h.dur=3;h.pos=pos;h.sinEstela=true;sello('agua',pos.clone().setY(pos.y+.15),ARRIBA,2.4,.9);0;
+  }else if(tipo==='dragon'){ // Dragón Astral. Gatillo apretado: caza y muerde. Al soltarlo: vuelve, se enrosca y te guarda
+    const pos=origen.clone(),v=destino.clone().sub(origen).setLength(20),cola=[pos.clone()],cab=cabezaDragon('#1fa58a'),ma=[fis('#25b595',.35,.42,.03,{vc:1,capa:16}),fis('#1a977c',.35,.42,.02,{vc:1,capa:16})];scene.add(cab);objs.push(cab);
+    const partes=Array.from({length:22},(_,i)=>{const o=new THREE.Mesh(geoEscama,ma[i%2]);o.scale.setScalar(.78*(1-i/26)*(i<3?.8+i*.07:1));scene.add(o);objs.push(o);return o;});
+    const prev=new V(),_te=new V();let an=0;const mem=new Map(),casa=()=>ajena?de.g.position.clone():cabeza();let tic=0,guarda=false,recto=false,suel=0,guiado=0,tG=0,boca=0;h.dur=6;h.pos=pos;if(ajena)sello(tipo,origen,v,.8,.6);
+    // la primera mordida pega fuerte; cada enemigo puede recibir dos más, con una pausa entre ellas
+    const bocado=(p,r,d1,d2,hueco,suelo)=>{
+      const antes=new Set(vistos);suelo?golpeArea(p,r,d1,vistos,ajena,hueco):golpeBase(p,r,d1,vistos,ajena,hueco);let n=0;for(const x of vistos)if(!antes.has(x)){mem.set(x,{n:1,t:h.t});n++;}
+      const no=new Set(vistos);for(const [x,m] of mem)if(m.n<3&&h.t-m.t>.9)no.delete(x);
+      if(no.size<vistos.size){const ya=new Set(no);golpeBase(p,r,d2,no,ajena,0);for(const x of no)if(!ya.has(x)){const m=mem.get(x);if(m){m.n++;m.t=h.t;}n++;}}
+      if(n){boca=1;son('dragon_muerde',p);emitir('dragon',p,8,5);}
+    };
+    // enroscado absorbe hasta 90 de daño (lo descuenta defensa(), en el visor de quien lo recibe)
+    h.traga=(d,n)=>{const a=Math.min(h.guardia,d),p=cabeza().addScaledVector(n,1.5);p.y-=.6;h.guardia-=a;boca=1;son('dragon_traga',p);fx({tp:12,p,c:'#3df0c0',s:.2,s1:.9,vida:.35});if(h.guardia<=0){tG=Math.max(tG,4.4);avisar('El Dragón se agotó');enviar({t:'h',i:mano,k:'dragon_fin',o:p.toArray(),d:p.toArray()});}return a;};
+    const presa=m=>{const o=casa(),l=new THREE.Line3(o,m.clone().sub(o).setLength(Math.max(30,m.distanceTo(o))).add(o)),q=new V();let r=null,md=16;for(const e of objetivos(ajena)){const d=e.distanceTo(pos);if(d<md&&l.closestPointToPoint(e,true,q).distanceTo(e)<2.4){md=d;r=e;}}return r;};
+    h.agota=()=>{if(guarda)tG=Math.max(tG,4.4);};
     h.paso=(t,dt)=>{
-      const q=guia().sub(pos).setY(0);if(q.length()>3)dir.lerp(q.normalize(),Math.min(1,3*dt)).normalize();
-      pos.addScaledVector(dir,14*dt);const alto=Math.min(1,t*4,(3-t)*3);
-      g.position.copy(pos);g.rotation.y=Math.atan2(-dir.x,-dir.z);g.scale.set(1,Math.max(.01,alto),1);
-      const lado=new V(-dir.z,0,dir.x);for(let i=0;i<2;i++){const p=pos.clone().addScaledVector(lado,(Math.random()-.5)*10).addScaledVector(dir,1.3);fx({tp:10,p:p.clone().setY(pos.y+2.3*alto),c:'#dff2ff',s:.5,s1:1.1,vida:.55,vel:dir.clone().multiplyScalar(8).setY(1.5),g:5});if(Math.random()<.6)fx({tp:8,p:p.setY(pos.y+.4),c:'#e8f4ff',s:.6,s1:1.7,vida:.7,a:.4,add:.1});}
-      if(!ajena)for(const b of botsE())if(b.obj.position.distanceTo(pos)<4.5)b.obj.position.addScaledVector(dir,12*dt);
-      if(ajena&&!ali&&cabeza().distanceTo(pos)<4&&invul<=0)vel.addScaledVector(dir,30*dt);
-      tic-=dt;if(tic<0){tic=.2;golpeArea(pos.clone().setY(pos.y+1),4.2,40,vistos,ajena,0);0;if(!ajena)pintarSup(pos,'agua',4,.95);}
+      if(!guarda){
+        if(sigue()){guiado=t;suel=0;}else suel+=dt;
+        if(guiado>.5&&suel>.12&&t<5.5){guarda=true;h.dur=99;son('dragon_guarda',pos);}
+      }
+      if(!guarda){const m=guia();if(guiado<.5&&suel>.12&&(recto||pos.distanceTo(m)<4.5)){recto=true;pos.addScaledVector(v.setY(v.y*Math.max(0,1-dt*3)).setLength(19),dt);if(pos.y<1)pos.y=1;}else{const e=sigue()&&presa(m);volar3(pos,v,19,e?5.5:3.2,dt,e?e.clone():m);}}
+      else{const c=casa(),r=Math.hypot(pos.x-c.x,pos.z-c.z),a=Math.atan2(pos.z-c.z,pos.x-c.x)+.7,m=new V(c.x+Math.cos(a)*2.7,c.y-.72+Math.sin(a*2)*.22,c.z+Math.sin(a)*2.7);if(tG<=0&&r>5){volar3(pos,v,24,6,dt,m);an=a-.7;}else{const e=_te.copy(c).sub(prev);if(tG>0&&e.lengthSq()<9){pos.add(e);for(const q of cola)q.add(e);}an+=3*dt;m.set(c.x+Math.cos(an)*2.7,Math.max(suelo(pos).y+.3,c.y-.72+Math.sin(an*2)*.22),c.z+Math.sin(an)*2.7);pos.lerp(m,1-Math.exp(-9*dt));v.set(-Math.sin(an),0,Math.cos(an)).multiplyScalar(8);}prev.copy(c);if(r<5||tG>0)tG+=dt;else if((h.vu=(h.vu||0)+dt)>3)tG=.01;if(tG>0&&!ajena&&h.guardia===undefined)h.guardia=90;}
+      luz(pos,'#3df0c0',5,15);cola.unshift(pos.clone());if(cola.length>260)cola.pop();boca=Math.max(0,boca-dt*4);
+      const on=i=>cola[Math.min(cola.length-1,Math.round(i))],d=v.clone().normalize();cab.position.copy(pos).addScaledVector(d,boca*.45);cab.lookAt(pos.clone().add(v));cab.scale.setScalar(Math.min(guarda?.8:1.15,t*4)*(1+boca*.22));
+      serpentea(cola,partes,.15,1.34,i=>Math.sin(t*8-i*.5)*(guarda?.04:.10)*Math.min(1,i*.3));
+      fx({tp:9,p:pos.clone().addScaledVector(v,.05),c:guarda?'#ffd23d':'#3df0c0',s:guarda?.3:.5,vida:.4,vel:v.clone().multiplyScalar(.35)});emitir('dragon',on(20),1,1.5,.5);
+      tic-=dt;
+      if(tic<0){tic=.12;if(!guarda)bocado(pos,3,40,20,!ajena&&dentro(pos)?3.6:0,true);else if(tG>0){const c=casa();c.y-=.7;bocado(c,3.6,40,20,0,false);}}
+      if(!guarda&&t>h.dur-.05){h.dur=0;explosion(pos,color,7);golpeArea(pos,6,20,new Set(),ajena,5);}
+      if(guarda&&tG>4.5){h.dur=0;const c=casa();c.y-=.7;son('toca_dragon',c);golpeBase(c,4.2,20,new Set(),ajena,0);if(!ajena)empujarBots(c,4,9);for(let i=0;i<partes.length;i+=3)if(partes[i].visible)emitir('dragon',partes[i].position,5,4,.4);} // se despide con un rugido que aparta
+    };
+  }else if(tipo==='agua'){ // Marea Viva: crece con el agua del piso, rompe contra las fachadas y, si sigues apretando, la resaca trae a los enemigos hacia ti
+    const pos=suelo(origen.clone()),dir=destino.clone().sub(origen).setY(0).normalize(),g=new THREE.Mesh(geoOla,matOla);g.renderOrder=3;scene.add(g);objs.push(g);h.dur=99;h.pos=pos;h.sinEstela=true;sello('agua',pos.clone().setY(pos.y+.15),ARRIBA,2.4,.9);
+    let tic=0,cau=0,fase=0,tF=0,alto=0,yoT=0;const lleT=new Map(),casa=()=>ajena?de.g.position.clone():cabeza();
+    const pared=d=>{const r=(k,m)=>rayar(new V(pos.x-dir.z*k,pos.y+2.3,pos.z+dir.x*k),dir,m),w=r(0,d);return w&&(r(1.6,d+4.5)||r(-1.6,d+4.5))?w:null;}; // un poste no detiene la ola; una fachada, aunque sea de lado, sí
+    const mojado=p=>{const i=celda(p.x,p.z);return i>=0&&AG[i]>.3&&HI[i]<.4;};
+    const lleva=(d,fz,yo,rad,dt)=>{
+      if(!ajena)for(const b of botsE())if(b.obj.position.distanceTo(pos)<rad){if(!fase){const u=(lleT.get(b)||0)+dt;lleT.set(b,u);if(u>1.15)continue;}b.congelado=Math.max(b.congelado,.15);if(!rayar(centroBot(b),d,.8))b.obj.position.addScaledVector(d,fz*dt);}
+      if(ajena&&!ali&&cabeza().distanceTo(pos)<rad&&invul<=0&&(yoT+=dt)<1.15){const at=-cabeza().sub(pos).dot(d),s=vel.dot(d);vel.addScaledVector(d,s>15.5?15.5-s:Math.max(0,Math.min(14+Math.max(0,Math.min(1.5,(at+1)*2))-s,yo*dt)));} // si se queda atrás, lo recoge; nunca más de 15,5 m/s
+    };
+    const cercaH=()=>{const c=cabeza();return ajena&&!ali&&invul<=0&&c.y<pos.y+14?Math.hypot(c.x-pos.x,c.z-pos.z):99;};
+    const romperse=(q,muro)=>{fase=1;tF=0;if(cercaH()<11){vel.x*=.3;vel.z*=.3;}const c=q.clone().setY(pos.y+1);son('marea_rompe',c,muro?1:.55);emitir('agua',c,muro?26:12,muro?12:7);
+      golpeArea(c,muro?5:4.4,muro?45:25,new Set(),ajena,muro?1.8:0);if(!ajena)pintarSup(pos,'agua',5.5,1);
+      if(muro){onda(c,'#8fd0ff',4.5);const l=new V(-dir.z,0,dir.x);for(let i=0;i<16;i++)fx({tp:i%3?10:8,p:c.clone().addScaledVector(l,(Math.random()-.5)*8),c:'#dff2ff',s:.5,s1:1.7,vida:.9,vel:new V((Math.random()-.5)*3,7+Math.random()*6,(Math.random()-.5)*3).addScaledVector(dir,-2),g:12,a:.6,add:.1});}};
+    h.paso=(t,dt)=>{
+      tF+=dt;const lado=new V(-dir.z,0,dir.x);
+      if(fase===0){
+        const q=guia().sub(pos).setY(0);if(q.length()>3)dir.lerp(q.normalize(),Math.min(1,3*dt)).normalize();
+        if(mojado(pos.clone().addScaledVector(dir,6.4)))cau=Math.min(1,cau+dt*1.2);
+        const w=pared(14*dt+1.4);if(!w)pos.addScaledVector(dir,14*dt);
+        lleva(dir,12,85,4.6+cau*.6,dt);const fin=3+1.2*cau;alto=Math.min(1,tF*4,(fin-tF)*5+.35)*(1+.45*cau);
+        tic-=dt;if(tic<0){tic=.2;golpeArea(pos.clone().setY(pos.y+1),4.2+cau*.6,Math.round(40+15*cau),vistos,ajena,0);if(!ajena)pintarSup(pos,'agua',4,.95);}
+        if(w)romperse(w.point,true);else if(tF>fin)romperse(pos.clone(),false);
+      }else if(fase===1){ // se deshace; con el gatillo apretado el agua se recoge
+        alto=Math.max(.01,alto-dt*3.2);
+        if(tF>.28){if(sigue()&&casa().setY(pos.y).distanceTo(pos)>5.5){fase=2;tF=0;son('marea_resaca',pos);}else if(alto<.03)h.dur=0;}
+      }else{ // resaca: sin daño, pero te los trae
+        const q=casa().sub(pos).setY(0),l=q.length();if(l>.1)dir.copy(q.divideScalar(l));alto=Math.min(.62,tF*3);
+        if(l>4.2&&tF<4.4&&!pared(1)){if(tF>.35)pos.addScaledVector(dir,11*dt);
+          const rad=tF<.9?13:7;if(!ajena)lleva(dir,12,0,rad,dt);
+          else{const e=casa().sub(cabeza()).setY(0),d=e.length();if(cercaH()<rad){e.divideScalar(d||1);const va=vel.dot(e);if(d>4.5)vel.addScaledVector(e,Math.max(0,Math.min(12+Math.max(0,Math.min(6,(d-l)*2))-va,85*dt)));else if(va>0)vel.addScaledVector(e,-va*Math.min(1,dt*8));}}
+        }else{fase=1;tF=-9;}
+        tic-=dt;if(tic<0&&!ajena){tic=.25;pintarSup(pos,'agua',3.4,.9);}
+      }
+      if(fase===1&&tF<-1&&alto<.03)h.dur=0;
+      g.position.copy(pos);g.rotation.y=Math.atan2(-dir.x,-dir.z);g.scale.set(1+cau*.2,Math.max(.01,alto),1);
+      if(alto>.2)for(let i=0;i<2;i++){const p=pos.clone().addScaledVector(lado,(Math.random()-.5)*10).addScaledVector(dir,1.3);fx({tp:10,p:p.clone().setY(pos.y+2.3*alto),c:'#dff2ff',s:.5,s1:1.1,vida:.55,vel:dir.clone().multiplyScalar(8).setY(1.5),g:5});if(Math.random()<.6)fx({tp:8,p:p.setY(pos.y+.4),c:'#e8f4ff',s:.6,s1:1.7,vida:.7,a:.4,add:.1});}
     };
   }else if(tipo==='veneno'){ // Bruma viva: un rostro de gas que persigue
     const pos=origen.clone(),v=destino.clone().sub(origen).setLength(9);
@@ -180,7 +238,7 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
   }else{ // Agujero negro: vuela, se abre donde sueltes el gatillo, atrae todo y absorbe otros elementos
     const pos=origen.clone(),v=destino.clone().sub(origen).setLength(16),nuc=crear(new THREE.SphereGeometry(.45,22,16),'#000000',pos),g=new THREE.Group();
     {const o=discoNegro('#ff9a3c','#a43cff',1.62);o.rotation.x=1.32;g.add(o);nuc.add(haloNegro('#ffb45a','#a43cff',.45));}
-    scene.add(g);objs.push(g);h.dur=99;h.pos=pos;let ab=-1,tic=0;const sigue=()=>ajena?!!de.meta?.m[mano]?.ap:manos[mano]?.guiando===h;
+    scene.add(g);objs.push(g);h.dur=99;h.pos=pos;let ab=-1,tic=0;
     h.paso=(t,dt)=>{
       g.position.copy(pos);nuc.position.copy(pos);g.rotation.y+=dt*(ab<0?5:9);
       if(ab<0){

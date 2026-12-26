@@ -191,7 +191,11 @@ function crearGuardian(p,mia){const de=R;
 }
 function golpeFractura(p,mia){estallido('mistico',p,6);estallido('vacio',p,4);onda(p,'#ff4fd8',10);sello('fractura',suelo(p).add(new V(0,.14,0)),ARRIBA,8,1.4,'#ff4fd8');son('juicio',p);0;golpeBase(p,8,50,new Set(),!mia,4);if(mia)empujarBots(p,9,12);}
 // ---- Daño que recibes: burbuja y égida ----
+// ¿El golpe es de una bala? Se sabe por su empuje: 3 si dispara una persona, la velocidad de la bala si dispara un bot y 1,5 si el aviso del bot llega por red.
+// Si algún día el mensaje de daño dice de qué arma viene, usar eso aquí. Cohetes, virotes, disco y golpes de cerca no cuentan: son la forma de vencer al Dragón
+function esBala(dir){const l=dir?dir.length():0;return Math.abs(l-3)<.02||l>30||Math.abs(l-1.5)<.02&&golpePor>=100&&!!bots[golpePor-100]&&bots[golpePor-100].obj.position.distanceTo(cabeza())>4;}
 function defensa(d,dir){ // devuelve el daño que pasa
+  {const g=esBala(dir)&&hechizos.find(q=>q.mia&&q.guardia>0);if(g){d-=g.traga(d,dir?dir.clone().negate().setY(0).normalize():alAzar(1));manos.forEach(m=>pulso(m,.3,40));if(d<=0)return 0;}}
   if(burbuja.t>0){const n=dir?dir.clone().negate().normalize():alAzar(1);golpeEscudo(burbuja.m.material,n);const a=Math.min(burbuja.v,d);burbuja.v-=a;burbuja.rec+=a;son('escudo');manos.forEach(m=>pulso(m,.35,40));fx({tp:12,p:cabeza().add(new V(0,-.5,0)).addScaledVector(n,1),c:'#8fa8ff',s:.2,s1:.9,vida:.35});if(burbuja.v<=0)romperBurbuja();return d-a;}
   if(dir&&egida.on&&dir.clone().normalize().dot(egida.dir)<-.05){
     const u=egida.malla.userData.e,l=new V((Math.random()-.5)*.6,(Math.random()-.5)*.6,-1).normalize();golpeEscudo(u,l);fogonazo(egida.p,'#8fe0ff',4,8,.25);for(let i=0;i<10;i++)fx({tp:11,p:egida.p,c:i%2?'#bff0ff':'#ffe27a',s:.12,vida:.35,vel:egida.dir.clone().multiplyScalar(4).add(alAzar(5))});
