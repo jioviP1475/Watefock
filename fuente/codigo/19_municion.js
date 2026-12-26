@@ -149,7 +149,7 @@ function pasoArmas(dt){
     if(m.jalaC&&(!boton(m,1)||m.jalaC.a.dueno!==o)){const J=m.jalaC;m.jalaC=null;if(J.lista)cerrarCorredera(J.a);else J.a.cierra=!J.a.abierta;}
     if(!F){if(a)a.q2=a.seg?a.q2:null;continue;}conF=a;if(faltan(a)&&(a.n<=Math.ceil(F.cap*.34)||!a.mag))pide=true;
     // gesto y botón de recarga rápida
-    const d=new V(0,0,-1).applyQuaternion(a.obj.quaternion);a.abajo=d.y<-.93&&!boton(m,0)&&!(a.ultT>relojJuego-.45)?(a.abajo||0)+dt:0;
+    const d=new V(0,0,-1).applyQuaternion(a.obj.quaternion);if(m.ancla)a.piso=relojJuego;a.abajo=d.y<-.93&&!boton(m,0)&&!m.ancla&&!(a.piso>relojJuego-.45)&&m.vel.clone().sub(vel).length()<1.6&&!(a.ultT>relojJuego-.45)?(a.abajo||0)+dt:0;
     if((a.abajo>.2||m.lado==='right'&&boton(m,3)&&!m.clicR||o.lado==='right'&&!o.arma&&boton(o,3)&&!o.clicR)&&!o.lleva&&!o.jalaC)recargaRapida(m,a);
     if(m.lado==='right')m.clicR=boton(m,3);else if(o.lado==='right'&&!o.arma)o.clicR=boton(o,3);
     if(a.re)pasoRapida(m,a,dt);else if(!o.lleva||L0(o)!==a.tipo)a.pm=Math.max(0,(a.pm||0)-dt*7);
@@ -254,7 +254,7 @@ function avatar(dt){
   torso.position.copy(h).setY(h.y-.07);torso.rotation.y=giro;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
   manos.forEach((m,i)=>{
     const p=posMano(m);
-    m.vel.copy(p).sub(m.previa).divideScalar(dt).clampLength(0,15);m.previa.copy(p);
+    m.vel.copy(p).sub(m.previa).divideScalar(dt).clampLength(0,15);m.previa.copy(p);gestoSuelta(m,dt);
     rayoM(m,m.bola.quaternion);if(m.apoyo&&manoEnArma(m))p.copy(m.bola.position);else if(m.arma?.seg&&m.arma.q2)m.bola.quaternion.copy(m.arma.q2);
     const B=j=>m.pad?.buttons[j];
     const meta=m.disco?[.8,.8,.7]:m.apoyo?[.72,.92,.55]:m.lleva||m.jalaC?[.7,1,.75]:[m.arma?.85:Math.max(B(0)?.value||0,B(0)?.touched?.25:0),m.arma?1:B(1)?.value||0,m.arma||m.habOn||[3,4,5,6].some(j=>B(j)?.touched)?1:0];
@@ -293,7 +293,7 @@ renderer.setAnimationLoop(()=>{
     if(pausado&&!con&&!partida.on||pausado&&!con&&partida.on){controlPausa();avatar(dt);for(const m of manos){m.relRed=m.rel=null;flotantes.forEach(f=>f.s.visible=false);m.bola.visible=!!m.pad;m.bola.position.copy(posMano(m));}renderer.render(scene,camera);pasoCielo(dt);return;}
     if(muerto>0){for(const m of manos){m.antes=boton(m,0);m.agarreAntes=boton(m,1);m.xAntes=m.xHab=boton(m,4);m.guardarAntes=boton(m,5);m.mira.visible=false;m.ancla=null;botonesMenu(m);}}else controles();
     fisica(dt);
-    avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);pintarCaida();pintarFilos();actualizarSectores();pasoSombra(dt);if(destello.intensity>.15)luz(destello.position,'#'+destello.color.getHexString(),destello.intensity*1.6,16);pasoLuces(dt);pasoSombras();vigilar(dt);red(dt);invul-=dt;if(avisoT>0&&(avisoT-=dt)<=0){aviso='';marcador();}
+    avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);pintarCaida();pintarFilos();actualizarSectores();pasoSombra(dt);if(destello.intensity>.15)luz(destello.position,'#'+destello.color.getHexString(),destello.intensity*1.6,16);pasoLuces(dt);pasoSombras();vigilar(dt);red(dt);invul-=dt;if(avisoT>0&&(avisoT-=dt)<=0){aviso='';marcador();}
     if(rig.position.y<-10||Math.abs(rig.position.x)>170||Math.abs(rig.position.z)>170)centrar();
     for(const m of manos){
       m.bola.visible=!!m.pad;

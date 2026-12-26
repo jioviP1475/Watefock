@@ -41,6 +41,58 @@ function apuntar(m){
 
 // La palma suena según lo que toca
 function palma(q,n,im){const i=q.y<.35?celda(q.x,q.z):-1,w=aqui(),k=w>5?'suave':i>=0&&HI[i]>.25||w===2?'hielo':w===0&&n.y<.5||w===4?'metal':w===1&&n.y>.7||i>=0&&(AG[i]>.3||MU[i]>.3)?'suave':'piedra';son('palma_'+k,null,Math.min(1,.3+im*.14));}
+// ---------- Soltar y lanzar ----------
+const _qG=new THREE.Quaternion(),_qH=new THREE.Quaternion();
+function gestoSuelta(m,dt){ // guarda la velocidad y el giro de la mano durante la última décima de segundo
+  const h=m.hsu||(m.hsu=[]);h.push(m.vel.clone());while(h.length>Math.max(4,Math.round(.1/dt)))h.shift();
+  m.rayo.getWorldQuaternion(_qG);if(!m.gsu)m.gsu=new V();
+  if(m.hqs){_qH.copy(m.hqs).invert().premultiply(_qG);if(_qH.w<0)_qH.set(-_qH.x,-_qH.y,-_qH.z,-_qH.w);const s=Math.hypot(_qH.x,_qH.y,_qH.z);m.gsu.lerp(s<1e-5?_cero:new V(_qH.x,_qH.y,_qH.z).multiplyScalar(2*Math.atan2(s,_qH.w)/s/dt).clampLength(0,25),.4);}
+  else m.gsu.set(0,0,0);(m.hqs=m.hqs||new THREE.Quaternion()).copy(_qG);
+}
+const _cero=new V();
+function impulsoMano(m){ // el mejor tramo de tres cuadros: sin temblor y sin perder fuerza si sueltas un poco tarde
+  const h=m.hsu||[];let mj=new V();for(let i=0;i+2<h.length;i++){const v=h[i].clone().add(h[i+1]).add(h[i+2]).divideScalar(3);if(v.lengthSq()>mj.lengthSq())mj=v;}return h.length<3?m.vel.clone():mj;
+}
+function soltarArma(m,a){
+  if(a.seg)soltarApoyo(a);a.dueno=null;a.quieto=false;a.du=0;m.arma=null;a.vel.copy(impulsoMano(m));a.gv=(a.gv||new V()).copy(m.gsu||_cero).clampLength(0,14);
+  const F=forma(a),o=posMano(m),d=F.c.clone().applyQuaternion(a.obj.quaternion).add(a.obj.position).sub(o),l=d.length();if(l<.02)return; // si asomaba por una pared, cae de tu lado
+  const w=rayar(o,d.divideScalar(l),l+.05);if(w){const n=caraDe(w,d);a.obj.position.add(w.point.clone().addScaledVector(n,.1).sub(o.addScaledVector(d,l)));}
+}
+// ---------- Forma de cada arma: para tomarla por cualquier parte y para que se acueste al caer ----------
+const formas={};
+function forma(a){
+  const k=a.tipo+(usaP12()?1:0);if(formas[k])return formas[k];
+  const o=modelo(a.tipo);o.position.set(0,0,0);o.quaternion.set(0,0,0,1);o.updateMatrixWorld(true);const b=new THREE.Box3(),t=new THREE.Box3();
+  o.traverse(q=>{if(!q.isMesh||!q.geometry)return;if(!q.geometry.boundingBox)q.geometry.computeBoundingBox();b.union(t.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld));});if(b.isEmpty())b.set(new V(-.08,-.08,-.08),new V(.08,.08,.08));
+  const h=b.getSize(new V()).multiplyScalar(.5),c=b.getCenter(new V()),e=h.x<=h.y&&h.x<=h.z?'x':h.y<=h.z?'y':'z';return formas[k]={b,h,c,e};
+}
+const _lA=new V(),_qF=new THREE.Quaternion();
+function distArma(a,p){const F=forma(a);_lA.copy(p).sub(a.obj.position).applyQuaternion(_qF.copy(a.obj.quaternion).invert());return F.b.distanceToPoint(_lA);}
+// El arma más cercana a la mano, medida a su superficie, y sin tomar nada a través de una pared
+function armaCerca(p,toca=.2,origen=.5){
+  let mejor=null,mj=1e9;for(const a of armas){if(a.dueno||a.funda||a.puesto)continue;const o=a.obj.position.distanceTo(p);if(o>2)continue;const d=distArma(a,p);if(d>toca&&o>origen||d>=mj)continue;if(!sinPared(p,a))continue;mj=d;mejor=a;}
+  return mejor&&{a:mejor,d:mj};
+}
+function sinPared(p,a){const F=forma(a);_lA.copy(p).sub(a.obj.position).applyQuaternion(_qF.copy(a.obj.quaternion).invert());const q=F.b.clampPoint(_lA,new V()).lerp(F.c,.15).applyQuaternion(a.obj.quaternion).add(a.obj.position).sub(p),l=q.length();if(l<.07)return true;const w=rayar(p,q.divideScalar(l),l-.05);return !w;}
+// ---------- Caída: gira en el aire, no atraviesa paredes, rebota poco, resbala lo justo y queda acostada ----------
+const _cA=new V(),_uA=new V(),_qR=new THREE.Quaternion();
+function caerArma(a,dt){
+  const F=forma(a),o=a.obj,q=o.quaternion;if(!a.gv)a.gv=new V();
+  if(a.du){ // dormida: no gasta ni tiembla. Despierta si la empujan o si pierde el apoyo
+    if(a.vel.lengthSq()<.02){a.duT=(a.duT||0)-dt;if(a.duT>0)return;a.duT=.25+Math.random()*.1;_cA.copy(F.c).applyQuaternion(q).add(o.position);if(rayar(_cA,ABAJO,F.h[F.e]+.12))return;}a.du=0;}
+  a.vel.y-=9.8*dt;const c=_cA.copy(F.c).applyQuaternion(q).add(o.position),l=a.vel.length()*dt,fino=Math.min(.25,F.h[F.e]+.004),ra=rayar(c,ABAJO,fino+.14)?fino:.08,n=Math.min(30,Math.max(1,Math.ceil(l/Math.max(.03,ra*.9))));let pared=false; // cerca del piso se mide por su grosor real, para que no quede flotando
+  for(let k=0;k<n;k++){c.addScaledVector(a.vel,dt/n);const w=chocar(c,ra);if(!w)continue;const v=a.vel.dot(w);if(v<0){if(v<-1.8&&!(a.sonT>relojJuego)){a.sonT=relojJuego+.12;son('metal',c,Math.min(.5,-v*.05),1.25);}a.vel.addScaledVector(w,-(1+(v<-1.2?.32:0))*v);a.gv.multiplyScalar(.6);}if(w.y<.6)pared=true;}
+  const g=a.gv.length();if(g>.05&&!a.rueda)q.premultiply(_qR.setFromAxisAngle(_uA.copy(a.gv).divideScalar(g),g*dt)).normalize();
+  // apoyo en el suelo según lo que ocupa el arma en la postura que lleva
+  const m=_uA.set(0,1,0).applyQuaternion(_qF.copy(q).invert()),s=Math.abs(m.x)*F.h.x+Math.abs(m.y)*F.h.y+Math.abs(m.z)*F.h.z,w=rayar(c,ABAJO,Math.max(fino,Math.min(s,.09))+.05);
+  if(w&&a.vel.y<=.6){
+    const f=Math.hypot(a.vel.x,a.vel.z),nf=Math.max(0,f-6.5*dt);if(f>1e-4){a.vel.x*=nf/f;a.vel.z*=nf/f;}a.gv.multiplyScalar(Math.exp(-dt*9));
+    if(!a.rueda){const sg=m[F.e]<0?-1:1,e=_uA.set(0,0,0);e[F.e]=sg;const lado=e.applyQuaternion(q),an=lado.angleTo(ARRIBA);_qR.setFromUnitVectors(lado,ARRIBA);q.premultiply(_qF.set(0,0,0,1).slerp(_qR,1-Math.exp(-dt*11))).normalize();
+      const y=w.point.y+F.h[F.e]+.004;c.y+=(y-c.y)*(1-Math.exp(-dt*14));if(a.vel.y<0&&a.vel.y>-1.2)a.vel.y=0;
+      if(an<.02&&nf<.05&&Math.abs(c.y-y)<.004&&!pared){a.du=1;a.duT=.3;a.vel.set(0,0,0);a.gv.set(0,0,0);q.premultiply(_qR).normalize();c.y=y;}}
+  }
+  o.position.copy(c).sub(_uA.copy(F.c).applyQuaternion(q));
+}
 // ---------- Fachadas y cornisas: el cuerpo se desliza, trepa y salta el borde en vez de estrellarse ----------
 let dtCuerpo=1/72,vuelta=null,rCab=.2,topeT=0,topeH=null;
 
@@ -127,7 +179,7 @@ function fisica(dt){
 
   const nueva=rig.position.clone().sub(previa).divideScalar(dt);
   if(pared>0&&n&&nueva.y>0)nueva.y*=1.2;
-  if(n)vel.lerp(nueva.multiplyScalar(1.15),.35);amortiguar(dt,n>0&&manos.some(m=>m.ancla&&m.normal.y>.55));
+  if(n)vel.lerp(nueva.multiplyScalar(1.15),1-Math.pow(.65,dt*72));amortiguar(dt,n>0&&manos.some(m=>m.ancla&&m.normal.y>.55));
   vel.clampLength(0,lentoT>0?4.5:25);
   const total=rig.position.clone().sub(previa),pasos=Math.min(16,Math.max(1,Math.ceil(total.length()/.15)));
   if(pasos>1)rig.position.copy(previa);
@@ -135,6 +187,11 @@ function fisica(dt){
 }
 
 let giroListo=true,quitando=false;
+// Girar con la palanca: las manos giran contigo. Lo que estaba apoyado sigue apoyado y el giro no cuenta como un gesto del brazo
+function girarCuerpo(an){
+  const c=cabeza(),p0=manos.map(m=>m.ancla&&posMano(m));rig.rotation.y-=an;rig.position.add(c.sub(cabeza()));
+  manos.forEach((m,i)=>{if(!m.pad)return;const p=posMano(m);if(m.ancla){m.ancla=m.ancla.clone().sub(p0[i]).applyAxisAngle(ARRIBA,-an).add(p);m.dAnt=null;}m.previa.copy(p);m.rel=m.loD=null;m.hsu=[];m.hqs=null;});
+}
 function controles(){
   for(const m of manos){
     if(!boton(m,0))m.bloq=false;if(m.giraF&&!boton(m,1))m.giraF=false;
@@ -152,24 +209,26 @@ function controles(){
       if(m.auto&&m.auto.distanceTo(p)<80){if(!m.miraV||m.miraV.distanceTo(m.auto)>25)m.miraV=m.auto.clone();m.miraV.lerp(m.auto,.3);m.mira.position.copy(m.miraV);}
     }else m.auto=null;
     if(apuntarMenu(m,gatillo&&!m.antes))gatillo=false;
-    const enUso=!!(m.apoyo||m.lleva||m.jalaC);
+    if(obra.m===m){if(gatillo&&!m.antes&&obra.modo==='gatillo'){m.bloq=true;dejarObra();}gatillo=false;}
+    const enUso=!!(m.apoyo||m.lleva||m.jalaC||obra.m===m);
     if(agarre&&!m.agarreAntes&&!m.disco&&!enUso&&!armas.some(a=>a.estira===m)&&!(m.arma==null&&manos.some(o=>o!==m&&o.arma?.tipo==='resortera'&&new V(0,.2,.05).applyQuaternion(o.arma.obj.quaternion).add(o.arma.obj.position).distanceTo(p)<.24))){
       if(agarreArma(m,p));
       else if(!m.arma&&!m.poder&&!m.disco&&agarreIngenio(m,p));
       else if(disco.tiene&&!m.arma&&!m.poder&&!m.red&&disco.est==='espalda'&&enEspalda(p))tomarDisco(m);
       else if(tabla.t>0&&tabla.m===m)bajarTabla();
       else if(m.arma?.seg){const a=m.arma,o=a.seg;soltarApoyo(a);m.arma=null;a.dueno=null;tomar(o,a);} // pasa a la otra mano
-      else if(m.arma){const a=m.arma;a.dueno=null;a.quieto=false;a.vel.copy(m.vel);m.arma=null;if(a.tipo==='dado'&&m.vel.length()>2.2&&!(a.espera>0))lanzarDado(m,a,m.vel.clone().multiplyScalar(1.5));}
+      else if(m.arma){const a=m.arma;soltarArma(m,a);if(a.tipo==='dado'&&a.vel.length()>2.2&&!(a.espera>0))lanzarDado(m,a,a.vel.clone().multiplyScalar(1.5));}
       else{
-        const f=cerca(frutas,p,.45,o=>o.obj.visible),a=cerca(armas,p,.5,o=>!o.dueno&&!o.funda&&!o.puesto),o=m.poder?null:cerca(poderes,p,.5,o=>o.obj.visible);
-        const g=[f,a,o].filter(Boolean).sort((q,w)=>q.obj.position.distanceTo(p)-w.obj.position.distanceTo(p))[0],h=m.poder?null:manoAjena(p);
+        const f=cerca(frutas,p,.45,o=>o.obj.visible),ac=armaCerca(p),a=ac&&ac.a,o=m.poder?null:cerca(poderes,p,.5,o=>o.obj.visible);
+        const g=[f,a,o].filter(Boolean).sort((q,w)=>(q===a?ac.d:q.obj.position.distanceTo(p)-.06)-(w===a?ac.d:w.obj.position.distanceTo(p)-.06))[0],h=m.poder?null:manoAjena(p);
         if(!g&&!h&&!m.poder&&manos.some(q=>q!==m&&q.arma?.foto))m.giraF=true;
         else if(h&&(!g||h.d<g.obj.position.distanceTo(p)))bloqueado()?avisaBloqueo():pedirItem(m,h);
-        else if(!g);else if(bloqueado())avisaBloqueo();else if(g===f){const libre=inv.indexOf(null);f.obj.visible=false;gastado(f);if(libre>=0)inv[libre]={tipo:'fruta'};else vida=Math.min(250,vida+60);marcador();son('bebe');pulso(m,.5,60);}
+        else if(!g){if(!tomarObra(m))m.quiere=relojJuego+.2;}else if(bloqueado())avisaBloqueo();else if(g===f){const libre=inv.indexOf(null);f.obj.visible=false;gastado(f);if(libre>=0)inv[libre]={tipo:'fruta'};else vida=Math.min(250,vida+60);marcador();son('bebe');pulso(m,.5,60);}
         else if(g===a)tomar(m,a);else cargarPoder(m,o);
       }
     }
-    if(x&&!m.xAntes&&!agarre){
+    else if(agarre&&m.quiere>relojJuego&&!m.arma&&!m.poder&&!m.disco&&!m.red&&!m.ing&&!m.jala&&!m.giraF&&!enUso&&!bloqueado()){const c=armaCerca(p);if(c){m.quiere=0;tomar(m,c.a);}}
+    if(x&&!m.xAntes&&!agarre&&!enUso){
       const l=[-1,1].find(l=>p.distanceTo(cadera(l))<.3);
       if(l){
         const g=armas.find(a=>a.funda===l);
@@ -199,11 +258,11 @@ function controles(){
     m.antes=gi;
     // Menú (índice 12, si el navegador lo entrega) o Y como respaldo
     const guardar=boton(m,5);
-    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=1/72;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)inventario(m,p);}
+    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=dtReal;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)inventario(m,p);}
     m.guardarAntes=guardar;
     if(m.lado==='left'){
       const eje=m.pad?.axes[2]||0;
-      if(Math.abs(eje)>.6&&selListo&&tabla.t<=0){sel=(sel+Math.sign(eje)+3)%3;selListo=false;marcador();}
+      if(Math.abs(eje)>.6&&selListo&&tabla.t<=0&&obra.m!==m){sel=(sel+Math.sign(eje)+3)%3;selListo=false;marcador();}
       if(Math.abs(eje)<.3)selListo=true;
     }
     botonesMenu(m);
@@ -212,13 +271,10 @@ function controles(){
   if(todo&&!quitando)quitar();
   quitando=todo;
   const der=manos.find(m=>m.pad&&m.lado==='right');
-  const x=der?der.pad.axes[2]||0:0;
-  if(!conf.giro){if(Math.abs(x)>.25){const antes=cabeza();rig.rotation.y-=x*.026;rig.position.add(antes.sub(cabeza()));}}
+  const x=der&&obra.m!==der?der.pad.axes[2]||0:0;
+  if(!conf.giro){if(Math.abs(x)>.25)girarCuerpo(x*.026*Math.min(3,dtReal*72));}
   else if(Math.abs(x)>.7&&giroListo){
-    const antes=cabeza();
-    rig.rotation.y-=Math.sign(x)*conf.giro*Math.PI/180;
-    rig.position.add(antes.sub(cabeza()));
-    giroListo=false;
+    girarCuerpo(Math.sign(x)*conf.giro*Math.PI/180);giroListo=false;
   }
   if(Math.abs(x)<.3)giroListo=true;
 }

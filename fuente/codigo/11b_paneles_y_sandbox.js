@@ -96,7 +96,7 @@ const fichaG=k=>k[1]===':'?k[0]==='o'?NUEVO[k.slice(2)]:k[0]==='h'?{n:HAB[k.slic
 // Pinta los paneles nuevos; devuelve true si ya lo dibujó
 function pintarPanel18(g,W,H,tit){
   const m=panel.modo;
-  if(m==='objetos'){tit('Sandbox');if(TABS[panel.tab][0]==='Combos'){g.fillStyle='#b9c6ee';g.font='24px sans-serif';g.fillText('Primer elemento',20,166);g.fillText('Segundo elemento',20,430);}const c=panel.celdas[panel.sobre];g.fillStyle='#c9d4f6';g.textAlign='left';if(c&&c.d)parrafo(g,c.d,334,828,730,24,29,2);else{g.font='24px sans-serif';g.fillText('Apunta y toca el gatillo. Clic al stick izquierdo: abrir y cerrar.',334,845);}return;}
+  if(m==='objetos'){tit('Sandbox');if(TABS[panel.tab][0]==='Combos'){g.fillStyle='#b9c6ee';g.font='24px sans-serif';g.fillText('Primer elemento',20,166);g.fillText('Segundo elemento',20,430);}const c=panel.celdas[panel.sobre];g.fillStyle='#c9d4f6';g.textAlign='left';if(c&&c.d)parrafo(g,c.d,334,828,730,24,29,2);else{g.font='24px sans-serif';g.fillText(TABS[panel.tab][0]==='Colocar'||TABS[panel.tab][0]==='Del universo'?'Elige algo y colócalo con la mano. Para moverlo: apunta y mantén el agarre.':'Apunta y toca el gatillo. Clic al stick izquierdo: abrir y cerrar.',334,845);}return;}
   if(m==='modos'){tit('Elige un modo');g.fillStyle='#b9c6ee';g.font='25px sans-serif';g.textAlign='right';g.fillText(con?(Rs.length+1)+' personas en la sala':codigoSala&&par&&!par.destroyed?'Código de sala: '+codigoSala:'Jugarás con bots. Para invitar amigos, crea una sala antes de entrar',W-32,50);g.textAlign='left';g.font='25px sans-serif';g.fillText('Ajustes de la partida',30,588);return;}
   if(m==='explica'){const M=MODOS[partida.modo],eq=partida.modo!=='todos';g.textAlign='left';g.fillStyle=M.c;escribir(g,M.n,40,62,760,58);dibModo(g,partida.modo,40,112,520,330);
     M.reg.forEach((t,i)=>{const y=150+i*108;ICR[i](g,636,y+18,M.c);g.fillStyle='#ffffff';g.textAlign='left';parrafo(g,t,692,y+4,470,31,38,2);});
@@ -130,19 +130,123 @@ function colocarCosa(t){
 }
 const puestas=[];
 function ponerCosa(d,mia){
+  if(d.h){quitarHecha(d.h);ocupadas.delete(d.h);const i=puestas.findIndex(q=>q.h===d.h);if(i>=0)puestas.splice(i,1);}
+  const L=[cajas,cosas,canones,ingenios,entorno,objHab,OBJ],n=L.map(l=>l.length);crearCosa(d,mia);if(!d.h)return;
+  const [cj,co,ca,ig,en,ob,gr]=L.map((l,i)=>l.slice(n[i]));gr.forEach(g=>g.h=d.h);hechas.set(d.h,{d,cj,co,ca,ig,en,ob,caja:null});
+}
+function crearCosa(d,mia){
   const t=d.c,p=new V().fromArray(d.p),an=d.an;if(!/^exp/.test(t)){puestas.push(d);if(puestas.length>80)puestas.shift();}
   if(t.startsWith('ig:')){const k=t.slice(3);if(ingenios.some(q=>q.id===d.id))return;crearIngenio(k,p,an,1,true,{id:d.id,...(k==='puerta'?{par:0,col:new THREE.Color(COLP[0])}:k==='globo'?{col:new THREE.Color(COLG[d.n%5])}:{})});}
-  else if(t.startsWith('barril'))crearBarril(t.slice(6),p,true,d.id);else if(t==='bola')crearBola(p,true,undefined,d.id);else if(t==='canon')crearCanon(p.x,p.z,an,true);
-  else if(t==='auto')ponerAuto(p,PARED[d.n%PARED.length],!!d.e);else if(t==='arbol'||t==='muro')revelar(t,p,an,{color:'#b5533c',ven:true},mia,mia?yo.eq:R.eq);
+  else if(t.startsWith('barril'))crearBarril(t.slice(6),p,true,d.id);else if(t==='bola')crearBola(p,true,undefined,d.id);else if(t==='canon')crearCanon(p.x,p.z,an,true).g.position.y=p.y;
+  else if(t==='auto')ponerAuto(p,PARED[d.n%PARED.length],!!d.e);else if(t==='arbol'){son('revela',p);arbolTemporal(p,7200);if(mia&&!d.mv)for(const l of [-1,1])frutaExtra(p.clone().add(new V(l*.9,1.3,.5)));} // en el Sandbox el árbol y el muro se quedan hasta que los quites
+  else if(t==='muro'){const c=Math.abs(Math.cos(an))>.7;Object.assign(caja(p.x,p.y+1.7,p.z,c?4.4:.7,3.4,c?.7:4.4,'#b5533c',true,true,true),{temporal:true});emitir('tierra',p.clone().setY(p.y+.4),8,5);son('muralla',p,.6);}
   else if(t==='cajas'){const C=['#8b5a2b','#c08a3e','#6b4a2b'];for(let y=0;y<5;y++)for(let i=0;i<(y<3?3:2);i++)for(let j=0;j<2;j++)caja(p.x+(i-1)*1.02+(y>=3?.5:0),p.y+.5+y,p.z+(j-.5)*1.02,1,1,1,C[(y+i+j)%3],false,true);}
   else if(t==='edificio')for(let y=0;y<3;y++)caja(p.x,p.y+1.5+y*3+(y?.0:0),p.z,6-y*.6,3,6-y*.6,PARED[d.n%PARED.length],true,true);
   else if(t==='goma')crearGoma(p,ARRIBA.clone());
   else if(t==='expchica'||t==='expgrande'){const g=t==='expgrande',q=p.clone().setY(p.y+1);luego(.35,()=>{explosion(q,'#ff6a1a',g?8:4.5);if(mia)golpeBase(q,g?7:3.5,g?55:35,new Set(),false,g?5:2.4);});}
 }
+// ===================================================================
+//  SANDBOX · apuntar, colocar, tomar, mover y quitar
+//  Del panel: gatillo coloca. Con la mano vacía: apunta a algo que pusiste, mantén el agarre y suéltalo donde quieras.
+//  Palanca de esa mano: adelante y atrás aleja o acerca, a los lados gira. A o X: quitar.
+// ===================================================================
+const hechas=new Map(),ocupadas=new Map(),obra={m:null,t:'',d:null,modo:'',f:null,y:0,dis:8,p:new V(),vp:null,sel:null,selM:null,rev:0,x:false,paso:false};
+const MEDIDA={auto:[2,1.55,4.1],arbol:[2.6,5.4,2.6],muro:[4.4,3.4,.7],cajas:[3.04,5,2.04],edificio:[6,9,6],charco:[7.2,.06,7.2],goma:[4.6,.2,4.6]};
+const seColoca=t=>!!MEDIDA[t]||t.startsWith('barril')||t.startsWith('ig:')||t==='bola'||t==='canon';
+const NOMC={auto:'Auto',arbol:'Árbol',muro:'Muro',cajas:'Torre de cajas',edificio:'Edificio',barrilfuego:'Barril de fuego',barrilhielo:'Barril de hielo',barrilrayo:'Barril eléctrico',barrilveneno:'Barril tóxico',bola:'Bola gigante',canon:'Cañón humano',charco:'Charco de agua',goma:'Charco de goma'};
+const nomCosa=t=>t.startsWith('ig:')?INGENIOS[t.slice(3)].n:NOMC[t]||'Objeto';
+const enCuadricula=t=>['auto','muro','cajas','edificio'].includes(t)||t==='ig:nodo'||t.startsWith('ig:')&&!!INGENIOS[t.slice(3)].solidos;
+const alPiso=t=>t.startsWith('barril')||['arbol','canon','charco','goma','bola'].includes(t);
+const r90=a=>Math.round(a/(Math.PI/2))*Math.PI/2;
+// Giro que usa cada cosa a partir de hacia dónde mira quien la pone
+const giroDe=(t,y)=>t==='ig:nodo'?r90(Math.atan2(-Math.cos(y),-Math.sin(y))):t.startsWith('ig:')?(enCuadricula(t)?r90(y+Math.PI):y+Math.PI):enCuadricula(t)?r90(y):y;
+function fantasma(t,n){
+  if(t.startsWith('barril'))return figura({k:'b',t:t.slice(6)});if(t==='bola')return figura({k:'o'});if(t==='canon')return figura({k:'cn'});if(t.startsWith('ig:'))return figura({k:'u',t:t.slice(3),par:0});
+  const T=new V(...MEDIDA[t]),g=new THREE.Group(),mt=(c,o=.42)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,fog:false}),mi=[],P=(geo,c,x,y,z,o)=>{const q=new THREE.Mesh(geo,mt(c,o));q.position.set(x,y,z);g.add(q);mi.push(q);};
+  if(t==='auto'){const a=autoCopia(PARED[n%PARED.length]);a.position.y=.62;const w=new THREE.Group();w.add(a);g.add(w);w.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(w),z=b.getSize(new V());if(z.x>z.z)w.rotation.y=Math.PI/2;w.position.y=-b.min.y;}
+  else if(t==='arbol'){P(new THREE.CylinderGeometry(.2,.2,2.8,8),'#6b4a2b',0,1.4,0,.7);P(new THREE.IcosahedronGeometry(1.35,1),'#4f9a5a',0,3.8,0);}
+  else if(t==='cajas')for(let y=0;y<5;y++)P(new THREE.BoxGeometry(y<3?3.04:2.04,.96,2.02),'#c08a3e',0,y+.5,0);
+  else if(t==='edificio')for(let y=0;y<3;y++)P(new THREE.BoxGeometry(6-y*.6,3,6-y*.6),'#8f9ad0',0,1.5+y*3,0);
+  else if(t==='charco'||t==='goma')P(new THREE.CylinderGeometry(T.x/2,T.x/2,.05,36),t==='goma'?'#ff9ae8':'#4fb8e8',0,.05,0,.55);
+  else P(new THREE.BoxGeometry(T.x,T.y,T.z),'#c9694f',0,T.y/2,0);
+  return {obj:g,T,mover(p,e=1,q){g.position.copy(p);g.quaternion.copy(q);},quitar(){g.removeFromParent();for(const q of mi){q.geometry.dispose();q.material.dispose();}}};
+}
+const obraV=(()=>{const g=new THREE.Group(),m=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x7dffe0,transparent:true,opacity:.95,fog:false})),t=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false,transparent:true,fog:false})),h=new THREE.Mesh(tubo,new THREE.MeshBasicMaterial({color:0x7dffe0,transparent:true,opacity:.6,fog:false}));m.renderOrder=11;t.renderOrder=12;h.frustumCulled=m.frustumCulled=false;g.add(m,t,h);g.visible=false;scene.add(g);return {g,m,t,h,n:''};})();
+function rotuloObra(n,p,c='#7dffe0'){const t=obraV.t;if(obraV.n!==n+c){obraV.n=n+c;t.material.map=texturaTexto(n,c);t.material.needsUpdate=true;}const l=p.distanceTo(cabeza());t.visible=true;t.position.copy(p);t.scale.set(Math.max(.34,l*.30),Math.max(.0635,l*.056),1);}
+const _yO=new THREE.Quaternion();
+function cajaObra(t,T,p,y,b=new THREE.Box3()){const a=giroDe(t,y),c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),k=t==='auto'&&Math.abs(Math.cos(y))>.7?[T.z,T.x]:t==='auto'?[T.x,T.z]:[c*T.x+s*T.z,s*T.x+c*T.z];b.min.set(p.x-k[0]/2,p.y,p.z-k[1]/2);b.max.set(p.x+k[0]/2,p.y+T.y,p.z+k[1]/2);return b;}
+function empezarObra(m,t,d){
+  if(obra.m)cancelarObra();const mv=!!d;d=d||{c:t,y:giroCuerpo(),n:Math.floor(Math.random()*9)};
+  Object.assign(obra,{m,t,d,modo:mv?'mano':'gatillo',y:d.y,f:fantasma(t,d.n),vp:null,x:true,paso:false});const T=obra.f.T;
+  obra.dis=mv?Math.max(.8,new V().fromArray(d.p).setY(d.p[1]+T.y/2).distanceTo(posMano(m))):Math.max(4,Math.min(22,Math.max(T.x,T.z)*1.1+4));obra.lim=mv?obra.dis:22;scene.add(obra.f.obj);
+  avisar(mv?'Suelta el agarre para dejarlo · A o X: quitar':'Gatillo: colocar · palanca: girar y alejar · A o X: cancelar');
+}
+function finObra(){if(obra.f)obra.f.quitar();obra.f=obra.m=obra.d=null;obra.t=obra.modo='';obraV.g.visible=false;}
+// Dónde queda: sobre lo que apuntas, pegado a la pared o en el aire, siempre por fuera de los muros y nunca encima de ti
+function apuntarObra(){
+  const O=obra,T=O.f.T,o=posMano(O.m),d=apunta(O.m),b=cajaObra(O.t,T,_cero,O.y),hx=b.max.x,hz=b.max.z,k=Math.abs(d.x)*hx+Math.abs(d.z)*hz,w=rayar(o,d,O.lim+k),p=new V();
+  if(w){const n=caraDe(w,d);p.copy(w.point);if(n.y>.6);else if(n.y<-.6)p.y-=T.y+.01;else{p.addScaledVector(n,Math.abs(n.x)*hx+Math.abs(n.z)*hz+.01);p.y-=T.y/2;}}else{p.copy(o).addScaledVector(d,O.dis);p.y-=T.y/2;}
+  const c=cabeza();for(let i=0;i<60;i++){if(p.x-hx-.4>c.x||p.x+hx+.4<c.x||p.z-hz-.4>c.z||p.z+hz+.4<c.z||p.y>c.y+.35||p.y+T.y<c.y-1)break;const s=d.clone().setY(0);if(s.lengthSq()<.01)s.set(0,0,-1).applyAxisAngle(ARRIBA,giroCuerpo());p.addScaledVector(s.normalize(),.15);}
+  const u=rayar(new V(p.x,Math.max(p.y,0)+Math.min(1.2,T.y*.5)+.3,p.z),ABAJO,60),y=u?u.point.y:0;if(alPiso(O.t)||p.y-y<1.1)p.y=y;p.x=THREE.MathUtils.clamp(p.x,-BORDE+hx+4,BORDE-hx-4);p.z=THREE.MathUtils.clamp(p.z,-BORDE+hz+4,BORDE-hz-4);
+  return O.p.copy(p);
+}
+function dejarObra(){ // coloca lo que llevas y lo cuenta a los demás
+  const O=obra,m=O.m,t=O.t,p=apuntarObra().clone(),y=O.y,d={...O.d,c:t,y:+y.toFixed(3),an:+giroDe(t,y).toFixed(4),p:F3(p.toArray())},mv=!!O.d.h;delete d.p0;finObra();pulso(m,.7,60);son('suelta',p);
+  if(t==='charco'){crearZona('agua',p,3.6);return;}
+  if(t==='auto')d.e=Math.abs(Math.cos(y))>.7?1:0;if(mv)d.mv=1;else{d.h='s'+TOK+(++nCap);if(t.startsWith('barril')||t==='bola')d.id=(t==='bola'?'g':'b')+TOK+'x'+(++nCap);else if(t.startsWith('ig:')){d.p[1]=+(d.p[1]+(INGENIOS[t.slice(3)].copiaY||0)).toFixed(3);d.id='x'+TOK+'_'+(++nIng);}}
+  if(mv&&t.startsWith('ig:'))d.p[1]=+(d.p[1]+(INGENIOS[t.slice(3)].copiaY||0)).toFixed(3);
+  enviar({t:'sb',pon:d});ponerCosa(d,true);
+}
+function sacarPuesta(h){const i=puestas.findIndex(q=>q.h===h);if(i>=0)puestas.splice(i,1);}
+function borrarObra(){const O=obra,h=O.d.h,m=O.m;finObra();pulso(m,.5,50);son('burbuja_pop');if(h){enviar({t:'sb',quita:h});sacarPuesta(h);avisar('Objeto quitado');}else avisar('Cancelado');}
+function cancelarObra(){const d=obra.d;finObra();if(d?.h){const q={...d,p:d.p0||d.p,mv:1};delete q.p0;enviar({t:'sb',pon:q});ponerCosa(q,true);}} // si algo lo interrumpe, vuelve a donde estaba
+const enteraH=H=>!H.cj.some(b=>b.ido)&&H.co.every(c=>cosas.includes(c)&&!c.fin)&&H.ca.every(c=>canones.includes(c))&&H.ig.every(q=>ingenios.includes(q)&&!(q.roto>0))&&(H.d.c!=='arbol'||H.ob.some(o=>objHab.includes(o)));
+const quedaH=h=>{const H=hechas.get(h);return !H||!(H.cj.length&&H.cj.every(b=>b.ido))&&H.co.every(c=>cosas.includes(c)&&!c.fin);}; // para quien entra tarde: lo destruido no vuelve
+function quitarHecha(h){
+  const H=hechas.get(h);if(!H)return;hechas.delete(h);const l=(L,q)=>{const i=L.indexOf(q);if(i>=0)L.splice(i,1);return i>=0;};
+  for(const o of H.ob)if(l(objHab,o))o.fin?.();for(const b of H.cj)if(!b.ido)quitarCaja(b);for(const c of H.co){c.fin=true;l(cosas,c);scene.remove(c.obj);}for(const c of H.ca){l(canones,c);scene.remove(c.g);}for(const q of H.ig)if(ingenios.includes(q))quitarIngenio(q);
+  if(H.d.c==='auto')for(const e of H.en)e.usado=true;if(H.cj.length)derrumbar(new V().fromArray(H.d.p));
+}
+function cajaHecha(H){
+  const t=H.d.c;if(H.ig[0]&&H.ig[0].ve)return cajaIngenio(H.ig[0]);if(t==='bola'){const c=H.co[0].obj.position,r=1.35;return new THREE.Box3(c.clone().subScalar(r),c.clone().addScalar(r));}
+  if(H.caja)return H.caja;const T=t.startsWith('ig:')?new V(1.4,1.6,1.4):t.startsWith('barril')?new V(.7,1.02,.7):t==='canon'?new V(1.7,2.2,2.6):new V(...MEDIDA[t]);return H.caja=cajaObra(t,T,new V().fromArray(H.d.p),H.d.y);
+}
+const libreObra=m=>m.pad&&!m.arma&&!m.poder&&!m.disco&&!m.red&&!m.ing&&!m.habOn&&!m.apoyo&&!m.lleva&&!m.jala&&!m.jalaC&&!m.liana&&!m.guiando&&!manos.some(o=>o.arma?.foto);
+function buscarObra(sola){ // qué objeto puesto señala cada mano vacía
+  let mj=null;const R0=new THREE.Ray(),q=new V();for(const m of manos){if(sola&&m!==sola||!libreObra(m))continue;const o=posMano(m),d=apunta(m);R0.set(o,d);let w;for(const [h,H] of hechas){if(!enteraH(H)||H.d.c==='goma')continue;const b=cajaHecha(H),e=b.clone().expandByScalar(.06),l=e.containsPoint(o)?0:R0.intersectBox(e,q)?q.distanceTo(o):99;if(l>24||mj&&l>=mj.l)continue;if(w===undefined)w=rayar(o,d,26);if(w&&w.distance<l-.35&&!H.cj.includes(w.caja))continue;mj={h,H,m,l,b};}}
+  obra.sel=mj;
+}
+function tomarObra(m){
+  if(!sandbox||obra.m)return false;buscarObra(m);const s=obra.sel;if(!s)return false;const d={...s.H.d};if(s.H.d.c==='bola')d.p=F3(s.H.co[0].obj.position.clone().setY(s.H.co[0].obj.position.y-1.35).toArray());else if(d.c.startsWith('ig:'))d.p=[d.p[0],+(d.p[1]-(INGENIOS[d.c.slice(3)].copiaY||0)).toFixed(3),d.p[2]];
+  enviar({t:'sb',toma:s.h});quitarHecha(s.h);empezarObra(m,d.c,d);obra.d.p0=s.H.d.p;pulso(m,.6,50);son('toma');return true;
+}
+function pasoObra(dt){
+  const O=obra;if(!sandbox||muerto>0){if(O.m)sandbox?cancelarObra():finObra();obraV.g.visible=false;return;}
+  if(!O.m){
+    if(hechas.size&&(O.rev-=dt)<0){O.rev=.07;const a=O.sel?.h;buscarObra();if(O.sel&&O.sel.h!==a)roce(O.sel.m,.12,14);}
+    const s=hechas.size&&O.sel&&hechas.has(O.sel.h)?O.sel:null;obraV.g.visible=!!s;if(!s)return;obraV.h.visible=false;const c=s.b.getCenter(new V()),t=s.b.getSize(new V());obraV.m.visible=true;obraV.m.position.copy(c);obraV.m.scale.copy(t).addScalar(.08);obraV.m.material.color.set('#7dffe0');rotuloObra(nomCosa(s.H.d.c)+' · mantén agarre',c.setY(Math.min(s.b.max.y+.28,cabeza().y+2.2)));return;
+  }
+  const m=O.m;if(!m.pad){cancelarObra();return;}
+  const x=m.pad.axes[2]||0,z=m.pad.axes[3]||0;if(Math.abs(z)>.25&&Math.abs(z)>Math.abs(x))O.dis=THREE.MathUtils.clamp((O.lim>O.dis?Math.min(O.lim,posMano(m).distanceTo(O.p)):O.dis)*Math.exp(-z*1.6*dt),.8+Math.max(O.f.T.x,O.f.T.z)*.3,40),O.lim=O.dis;
+  if(enCuadricula(O.t)){if(Math.abs(x)>.7&&!O.paso){O.paso=true;O.y-=Math.sign(x)*Math.PI/2;pulso(m,.3,25);}if(Math.abs(x)<.3)O.paso=false;}else if(Math.abs(x)>.3&&Math.abs(x)>=Math.abs(z))O.y-=x*2.2*dt;
+  const p=apuntarObra(),T=O.f.T,y=O.y;O.vp=O.vp&&O.vp.distanceTo(p)<12?O.vp.lerp(p,1-Math.exp(-dt*20)):p.clone();
+  const a=O.t==='auto'?(Math.abs(Math.cos(y))>.7?Math.PI/2:0):giroDe(O.t,y);O.f.mover(O.vp,1,_yO.setFromAxisAngle(ARRIBA,a));O.f.obj.visible=true;
+  const b=cajaObra(O.t,T,O.vp,y),c=b.getCenter(new V());obraV.g.visible=obraV.m.visible=obraV.h.visible=true;obraV.m.position.copy(c);obraV.m.scale.copy(b.getSize(new V())).addScalar(.03);obraV.m.material.color.set(O.modo==='mano'?'#ffe27a':'#7dffe0');
+  const h=posMano(m);estirar(obraV.h,h,c);obraV.h.scale.x=obraV.h.scale.z=.09;rotuloObra(O.modo==='mano'?'Suelta para dejar · A/X quita':'Gatillo coloca · A/X cancela',new V(c.x,Math.min(b.max.y+.28,cabeza().y+2.4),c.z),O.modo==='mano'?'#ffe27a':'#7dffe0');
+  const q=boton(m,4);if(q&&!O.x){O.x=true;m.xHab=m.xAntes=true;borrarObra();return;}O.x=q;
+  if(O.modo==='mano'&&!boton(m,1))dejarObra();
+}
+// Mensajes de los demás: si dos toman lo mismo a la vez se queda quien tiene el número menor
+function obraRed(d){
+  if(d.toma){if(obra.m&&obra.d?.h===d.toma){if(R.id>miId)return;const q=obra.d;finObra();avisar(nombreDe(R.id)+' lo tomó primero');son('error');ocupadas.set(d.toma,{d:{...q,p:q.p0||q.p},de:R.id});return;}const H=hechas.get(d.toma);if(H){ocupadas.set(d.toma,{d:H.d,de:R.id});quitarHecha(d.toma);}}
+  if(d.quita){ocupadas.delete(d.quita);quitarHecha(d.quita);sacarPuesta(d.quita);}
+}
+function reponerDe(id){for(const [h,o] of [...ocupadas])if(o.de===id){ocupadas.delete(h);if(sandbox)ponerCosa(o.d,false);}}
+function vaciarObra(){finObra();hechas.clear();ocupadas.clear();obra.sel=null;}
 // retira un objeto de efecto y libera su geometría, salvo la que comparten todos
 let GEOCOMUN=null;
 function soltar(o){scene.remove(o);GEOCOMUN=GEOCOMUN||new Set([tubo,geoCaja,geoSello,geoRoca,geoEscama,geoPua,...geoGira,geoColmillo]);o.traverse(q=>{const g=q.geometry;if(g&&!g.comun&&!GEOCOMUN.has(g))g.dispose();});}
-function limpiarCreado(){[...zonas].forEach(z=>quitarZona(z));hechizos.forEach(h=>{h.fin?.();h.objs.forEach(soltar);});hechizos.length=0;proyectiles.forEach(q=>scene.remove(q.obj));proyectiles.length=0;manos.forEach(m=>{if(m.arma?.extra)vaciarMano(m);});limpiando=true;for(const o of [...objHab])o.fin?.();limpiando=false;objHab.length=0;cronos.length=volando.length=0;espera.length=0;
+function limpiarCreado(){vaciarObra();[...zonas].forEach(z=>quitarZona(z));hechizos.forEach(h=>{h.fin?.();h.objs.forEach(soltar);});hechizos.length=0;proyectiles.forEach(q=>scene.remove(q.obj));proyectiles.length=0;manos.forEach(m=>{if(m.arma?.extra)vaciarMano(m);});limpiando=true;for(const o of [...objHab])o.fin?.();limpiando=false;objHab.length=0;cronos.length=volando.length=0;espera.length=0;
   temporales.forEach(t=>{scene.remove(t.o);if(cajas.includes(t.b))quitarCaja(t.b);});temporales.length=0;for(const b of cajas.filter(b=>b.trozo&&!b.edif&&!originales.some(o=>o.containsPoint(b.getCenter(new V())))))quitarCaja(b);autosX.forEach(e=>{const i=entorno.indexOf(e);if(i>=0)entorno.splice(i,1);});autosX.length=0;limpiarCosas();limpiarNuevos();limpiarSup();escombros.length=parts.length=0;avisar('Todo limpio');}
 function tirosContraMi(n,hechizo){for(let i=0;i<n;i++)luego(.6+i*(hechizo?1.1:.55),()=>{const c=cabeza(),a=giroCuerpo()+(Math.random()-.5)*.7,o=c.clone().add(new V(-Math.sin(a)*13,.4,-Math.cos(a)*13)),d=c.clone().sub(o).normalize();if(rayar(o,d,12.4))o.copy(c).addScaledVector(d,-5);fogonazo(o,'#ff4d5e',4,8);if(hechizo){lanzar('fuego',o,d.multiplyScalar(14),true,false,true);const q=proyectiles[proyectiles.length-1];q.eqB=99;q.dano=25;son('lanza_fuego',o);}else{const b=new THREE.Mesh(balaGeo,matBalaE);b.position.copy(o);scene.add(b);balas.push({obj:b,vel:d.multiplyScalar(30),vida:2.5,ajena:true,hostil:true,eqB:99,dano:15});son('pistola',o);}});}
 function salirSandbox(){if(mando0())enviar({t:'sb',on:0});tuto.on=false;sandbox=false;lunaT=reboteT=0;probar.inv=false;modoBots.quietos=modoBots.manso=false;mundo.auto=true;ronda();bots.forEach(revivir);}
@@ -167,7 +271,7 @@ function elegir18(m,c){
   if(k==='combo'){const q=claveCombo(probar.a,probar.b);if(q){const p=delante(9);luego(.3,()=>{enviar({t:'c',k:q,p:p.toArray(),i:-1,o:cabeza().toArray()});descubrir(q);efectoCombo(q,p,false);if(COMBO[q].z)crearZona(COMBO[q].z,p,3.4);});}return 'cierra';}
   if(k==='zonaA'){crearZona(probar.a,delante(8),3.6);return 'cierra';}
   if(k==='manosAB'){[probar.a,probar.b].forEach((t,i)=>{const o=manos.find(q=>q.lado===(i?'right':'left'))||manos[i];vaciarMano(o);cargarPoder(o,{tipo:t,obj:{},listo:true});});return 'cierra';}
-  if(k==='pon'){colocarCosa(c.t);return 'cierra';}
+  if(k==='pon'){if(seColoca(c.t))empezarObra(m,c.t);else colocarCosa(c.t);return 'cierra';}
   if(k==='nbots'){const l=[0,1,2,4,6],i=l.indexOf(botsOn?modoBots.n:0);modoBots.n=l[(i+1)%5];botsOn=modoBots.n>0;bots.forEach(revivir);mandarBots();montar('objetos');return true;}
   if(k==='quietos'){modoBots.quietos=!modoBots.quietos;mandarBots();montar('objetos');return true;}if(k==='manso'){modoBots.manso=!modoBots.manso;mandarBots();montar('objetos');return true;}
   if(k==='traer'){if(!botsOn||!modoBots.n){botsOn=true;modoBots.n=modoBots.n||4;}bots.forEach(revivir);const l=bots.filter(b=>b.obj.visible),a=giroCuerpo();l.forEach((b,i)=>{const p=delante(9).add(new V((i-(l.length-1)/2)*1.9,.1,0).applyAxisAngle(ARRIBA,a));chocar(p.setY(p.y+.6),.5);b.obj.position.copy(p.setY(p.y-.55));b.golpe=b.tiro=1.5;});mandarBots(l.map(b=>[b.id-100,...F3(b.obj.position.toArray())]));return 'cierra';}
@@ -222,7 +326,7 @@ function alternarPausa(){if(panel.g.visible&&panel.modo!=='tutorial')cerrarPanel
 // Stick izquierdo: clic corto = objetos (sandbox); mantener = pausa. El botón Menú también pausa, si el visor lo entrega
 function botonesMenu(m){
   if(m.lado!=='left')return;const p=boton(m,3);
-  if(p){m.clic=(m.clic||0)+1;if(m.clic===26){pulso(m,.8,80);alternarPausa();}}
+  if(p){const c0=m.clic||0;m.clic=c0+Math.min(3,dtReal*72);if(c0<26&&m.clic>=26){pulso(m,.8,80);alternarPausa();}}
   else{if(m.clic>0&&m.clic<26&&panel.modo==='fin'&&panel.g.visible&&!mando0())cerrarPanel();else if(m.clic>0&&m.clic<26&&sandbox){if(panel.modo==='objetos'&&panel.g.visible)cerrarPanel();else abrirPanel('objetos');}m.clic=0;}
   const n=boton(m,12);if(n&&!m.menuAntes)alternarPausa();m.menuAntes=n;
 }
@@ -248,8 +352,9 @@ function controlPausa(){
 }
 function vaciarMano(m){soltarCarga(m);m.jalaC=null;if(m.apoyo)soltarApoyo(m.apoyo);if(m.arma)soltarApoyo(m.arma);if(m.disco)guardarDisco();if(m.arma){m.arma.dueno=null;m.arma.quieto=false;m.arma.vel.set(0,0,0);m.arma=null;}if(m.poder)soltarPoder(m);soltarRed(m);}
 function darArma(m,t){
-  let a=armas.find(a=>a.tipo===t&&!a.dueno&&!a.funda&&!a.puesto);
-  if(!a){a=crearArma(t,0,-20,0);armas.push(a);}
+  const l=armas.filter(a=>a.tipo===t&&!a.dueno&&!a.funda&&!a.puesto);let a=l.find(a=>a.quieto); // primero las del mapa; las que dejaste puestas o en el piso se quedan donde están
+  if(!a&&l.length>7)a=l.sort((x,y)=>y.obj.position.distanceTo(cabeza())-x.obj.position.distanceTo(cabeza()))[0];
+  if(!a){a=crearArma(t,0,-20,0);a.extra=true;armas.push(a);}
   a.obj.position.copy(posMano(m));tomar(m,a);
 }
 function elegir(m,c){

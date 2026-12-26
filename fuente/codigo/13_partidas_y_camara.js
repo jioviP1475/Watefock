@@ -255,7 +255,7 @@ const USO={
     if(!a.foto){
       const f=sujetoFoto(o,d);a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar('Apunta a cualquier objeto');son('error');return;}
       a.foto=f;f.fig=hacerFigura(f.D);f.yaw0=Math.atan2(d.x,d.z);a.papel=papelFoto(f);a.papel.position.set(0,.03,.03);a.papel.userData.t=0;a.obj.add(a.papel);visor.pos=null;avisar(f.n+': gatillo coloca · palanca acerca · agarre de la otra mano gira');
-    }else{const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};soltarFoto(a);gastarUso(m,a);pulso(m,.8,90);crearCopia(D,p,an,true,yo.eq,q);if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D,an,q:F3(q.toArray())});}
+    }else{const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};if(D.i!==undefined&&OBJ[D.i]?.h)D.h=OBJ[D.i].h;soltarFoto(a);gastarUso(m,a);pulso(m,.8,90);crearCopia(D,p,an,true,yo.eq,q);if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D,an,q:F3(q.toArray())});}
   },
   tabla(m,a,g,nuevo){if(!nuevo||a.espera>0||tabla.t>0)return;gastarUso(m,a);subirTabla(m,a);},
   tambor(){},
@@ -268,7 +268,7 @@ const USO={
   dado(m,a,g,nuevo){if(!nuevo||a.espera>0||a.rueda)return;const d=apunta(m);lanzarDado(m,a,d.multiplyScalar(9).add(new V(0,2.5,0)));},
   capa(m,a,g,nuevo){if(!nuevo||a.espera>0)return;if(capa.t>0)return finCapa();gastarUso(m,a);capa.t=DUR_CAPA;capa.h=0;son('capa');pulso(m,.7,120);const c=cabeza();for(let i=0;i<26;i++)fx({tp:5,p:c.clone().add(new V((Math.random()-.5)*.9,-Math.random()*1.4,(Math.random()-.5)*.9)),c:i%2?'#8f7bff':'#3a2a6e',s:.16,vida:.7,vel:new V(0,.8,0)});avisar('Eres invisible. Atacar te descubre');envObj('capa',{p:A2(c)});},
   resortera(m,a,g,nuevo){ // con una mano: mantener y soltar el gatillo
-    if(a.estira)return;if(g&&a.espera<=0){a.cg=Math.min(1,(a.cg||0)+1/50);if(Math.random()<.2)roce(m,.1+a.cg*.15,12);}else if(!g&&a.cg>0){const k=a.cg;a.cg=0;if(k>.12)lanzarGoma(m,a,apunta(m),k);}}
+    if(a.estira)return;if(g&&a.espera<=0){a.cg=Math.min(1,(a.cg||0)+dtReal*1.44);if(Math.random()<.2)roce(m,.1+a.cg*.15,12);}else if(!g&&a.cg>0){const k=a.cg;a.cg=0;if(k>.12)lanzarGoma(m,a,apunta(m),k);}}
 };
 function quitarPolos(a){if(a.lin){scene.remove(a.lin,a.pol);a.lin=a.pol=null;}}
 function finCapa(ataque){if(capa.t<=0)return;capa.t=0;son('capa_fin');const c=cabeza();for(let i=0;i<18;i++)fx({tp:0,p:c.clone().add(new V((Math.random()-.5)*.8,-Math.random()*1.3,(Math.random()-.5)*.8)),c:'#8f7bff',s:.12,vida:.5,vel:alAzar(1.5)});avisar(ataque?'¡Golpe desde la sombra!':'Vuelves a ser visible');}
@@ -367,6 +367,9 @@ function posarCopia(m,a,dt){
   if(w&&w.distance<f.dis+R*.6&&!w.caja.copia?.fant){const n=caraDe(w,d),k=n.clone().applyQuaternion(q.clone().invert()),s=Math.abs(k.x)*h.x+Math.abs(k.y)*h.y+Math.abs(k.z)*h.z;if(w.distance<f.dis+s+.25){c.copy(w.point).addScaledVector(n,s+.002);f.pega=true;}}
   // que nunca te quede encima
   const qi=q.clone().invert(),li=new V();for(let k=0;k<60;k++){li.copy(c0).setY(c0.y-.6).sub(c).applyQuaternion(qi);if(Math.abs(li.x)>h.x+.45||Math.abs(li.y)>h.y+.95||Math.abs(li.z)>h.z+.45)break;const s=d.clone().setY(0);if(s.lengthSq()<.01)s.set(0,0,-1).applyAxisAngle(ARRIBA,giroCuerpo());c.addScaledVector(s.normalize(),.12+L*.01);}
+  { // ni enterrada: si la base baja del suelo que tiene debajo, se apoya en él
+    const m=new V(0,1,0).applyQuaternion(qi),hy=Math.abs(m.x)*h.x+Math.abs(m.y)*h.y+Math.abs(m.z)*h.z,y0=Math.max(c.y,0)+Math.min(hy,1)+.1,u=rayar(new V(c.x,y0,c.z),ABAJO,hy+3);if(u&&!u.caja.copia?.fant&&c.y-hy<u.point.y){c.y=u.point.y+hy+.002;f.pega=true;}
+  }
   f.c=f.c&&f.c.distanceTo(c)<8?f.c.lerp(c,Math.min(1,dt*20)):c;f.p=f.c.clone().sub(new V(0,h.y,0).applyQuaternion(q));return f;
 }
 let limpiando=false;
@@ -411,7 +414,7 @@ function crearCopia(D,p,an,mia,eq,q0){
   if(D.k==='b'){const b=crearBarril(D.t,p,true,D.id);b.obj.position.copy(alto(.5));b.obj.quaternion.copy(Q);b.casa.copy(b.obj.position);D.id=b.id;return;}
   if(D.k==='o'){const b=crearBola(p,true,undefined,D.id);D.id=b.id;return;}
   // el resto dura un rato y como mucho hay ocho por persona
-  if(D.k==='g'&&!OBJ[D.i])return;const f=hacerFigura(D),C={f,s:{n:D.n||'Copia',D},cj:[],mia};scene.add(f.obj);C.de=mia?'yo':R?.id;copias.push(C);{const l=copias.filter(c=>c.de===C.de);for(const c of l.slice(0,Math.max(0,l.length-8)))c.o.t=0;}
+  if(D.k==='g'&&!OBJ[D.i])return;const f=hacerFigura(D),C={f,s:{n:D.n||'Copia',D},cj:[],mia,dat:{D,p:p.clone(),an,q:Q.clone(),eq}};scene.add(f.obj);C.de=mia?'yo':R?.id;copias.push(C);{const l=copias.filter(c=>c.de===C.de);for(const c of l.slice(0,Math.max(0,l.length-8)))c.o.t=0;}
   C.vida=D.k==='w'?3:Math.max(f.T.x,f.T.y,f.T.z)>9?6:Math.max(f.T.x,f.T.y,f.T.z)>2?2:1;let nac=0,listo=false,extra=null;const esAuto=D.k==='g'&&OBJ[D.i].n==='Auto',nom=D.k==='g'?OBJ[D.i].n:'';
   const solido=()=>{listo=true;
     if(f.P){const L=f.P.map(b=>({b,or:b.corte||b.orig||(b.orig=cuna(b))})).map(q=>({...q,v:q.or.s[0]*q.or.s[1]*q.or.s[2]})).sort((a,b)=>b.v-a.v).slice(0,Math.max(f.T.x,f.T.y,f.T.z)>9?46:26);for(const {b,or} of L){if(Math.max(...or.s)<.12)continue;
