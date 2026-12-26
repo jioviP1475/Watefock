@@ -545,7 +545,6 @@ function procesar(d,ali){
   else if(d.t==='a')recibirHab(d,ali);
   else if(d.t==='au'){const g=levantarAuto(entorno[d.i],false);if(g)R.auto=g;}
   else if(d.t==='x'){anotaRoto(d);romper(new V().fromArray(d.p),d.r);}
-  else if(d.t==='ver'){if(d.tok&&!invitado)unaSolaVez(R.id,d.tok);if(d.v!==VERSION){avisar('Versiones distintas: recarguen');estado('Otro jugador tiene la versión '+d.v+' y tú la '+VERSION+'. Recarguen la página todos.');}}
   else if(d.t==='dc'){nuevoDisco(d.c);marcador();}
   else if(d.t==='db'){const p=new V().fromArray(d.p);son('disco_rebota',p);chispas(p,NEON[d.c],9,8,.09,5);onda(p,NEON[d.c],.9);}
   else if(d.t==='rs')ronda();
@@ -613,13 +612,13 @@ const NOMARMA=t=>({pistola:'la pistola',espada:'la espada',escopeta:'la escopeta
 // Lo que ya pasó antes de que alguien entrara: quién tiene qué, qué se movió y qué ya no está
 function fotoItems(){
   const l=[];for(const a of armas){if(!a.nid)a.nid=TOK+(++nItem);const u=usoDe(a),b={id:a.nid,ti:TIPOT.indexOf(a.tipo)};if(u==='g')l.push({k:'g',...b});else if(u)l.push({k:'t',...b,h:u==='j'?a.hm:u,de:u==='j'?a.ajeno:miId});else if(!a.quieto||a.casa.y>-10&&a.extra)l.push({k:'s',...b,...estadoItem(a)});a.uso=u;}
-  return {t:'it',k:'sn',de:miId,ep:epoca,l,o:[...poderes,...frutas].filter(o=>!o.obj.visible&&!o.obj.userData.tapa&&o.nid).map(o=>o.nid),d:dones.filter(o=>o.nid).map(o=>({id:o.nid,c:o.k,p:F3(o.p.toArray()),co:o.color,x:o.extra?1:0})),pon:sandbox?puestas.filter(q=>!q.h||quedaH(q.h)).map(q=>{const H=q.h&&hechas.get(q.h);return H&&q.c==='bola'?{...q,p:F3(H.co[0].obj.position.clone().setY(H.co[0].obj.position.y-1.35).toArray())}:q;}):[],mb:modoBots,x:rotos,cp:copias.filter(c=>c.o&&c.o.t>1.5).map(c=>({D:c.dat.D,p:F3(c.dat.p.toArray()),an:c.dat.an,q:F3(c.dat.q.toArray()),eq:c.dat.eq,t:Math.round(c.o.t)}))};
+  return {t:'it',k:'sn',de:miId,ep:epoca,l,o:[...poderes,...frutas].filter(o=>!o.obj.visible&&!o.obj.userData.tapa&&o.nid).map(o=>o.nid),d:dones.filter(o=>o.nid).map(o=>({id:o.nid,c:o.k,p:F3(o.p.toArray()),co:o.color,x:o.extra?1:0})),pon:sandbox?puestas.filter(q=>!q.h||quedaH(q.h)).map(q=>{const H=q.h&&hechas.get(q.h);return H&&q.c==='bola'?{...q,p:F3(H.co[0].obj.position.clone().setY(H.co[0].obj.position.y-1.35).toArray())}:q;}):[],mb:modoBots,x:rotos,cp:vivasC.filter(v=>v.ok()&&!(v.o&&v.o.t<1.5)).map(v=>({D:v.dat.D,p:F3((v.p?v.p():v.dat.p).toArray()),an:v.dat.an,q:F3(v.dat.q.toArray()),eq:v.dat.eq,de:v.dat.de,t:v.o?Math.round(v.o.t):undefined}))};
 }
 function leerItems(d){
   epoca=d.ep;for(const q of d.l)itemRed(q,q.de??0);for(const id of d.o)itemRed({k:'o',id});for(const f of frutas)if(f.extra);
   const v=new Set(d.d.map(q=>q.id));for(const o of [...dones])if(!v.has(o.nid))quitarDon(o);for(const q of d.d)itemRed({k:'n',l:'d',...q});
   if(sandbox){Object.assign(modoBots,d.mb||{});d.pon.forEach(q=>ponerCosa(q,false));}
-  for(const c of d.cp||[]){grupoRed(c.D);const C=crearCopia(c.D,new V().fromArray(c.p),c.an,false,c.eq,new THREE.Quaternion().fromArray(c.q).normalize());if(C?.o)C.o.t=c.t;}
+  for(const c of d.cp||[]){grupoRed(c.D);const n=vivasC.length;crearCopia(c.D,new V().fromArray(c.p),c.an,false,c.eq,new THREE.Quaternion().fromArray(c.q).normalize(),c.de);const v=vivasC[vivasC.length-1];if(c.t&&v?.o&&v.dat.D===c.D)v.o.t=c.t;}
   const ep=epoca;(d.x||[]).forEach(([x,y,z,r],i)=>luego(.4+i*.07,()=>{if(ep===epoca){rotos.push([x,y,z,r]);romper(new V(x,y,z),r);}}));
 }
 function sueltaAjeno(r){for(const a of armas)if(a.ajeno===r.id){quedaLibre(a);a.obj.position.copy(r.g.position);a.vel.set(0,.5,0);a.trae=0;if(!invitado)a.uso=undefined;}}
@@ -636,23 +635,35 @@ function sandboxRed(d){
 const estado=t=>document.getElementById('estado').textContent=t;
 let codigoSala='';
 function limpiarRed(){for(const c of clientes.values()){c.jid=null;c.close();}clientes.clear();con=null;for(const r of [...Rs])saleR(r.id);miId=0;yo.eq=0;cancelarPartida();}
+// Enlace y botón para actualizar. Si la sala tiene otra versión, el botón lleva a ella y conserva el código
+const enlaceVersion=v=>location.origin+location.pathname+'?v='+v;
+function avisoVersion(v){if(!(v>VERSION))return;const b=document.getElementById('actualizar'),k=document.getElementById('codigo').value.trim();b.hidden=false;b.textContent='Actualizar a la versión '+v;b.onclick=()=>location.replace(location.pathname+'?v='+v+(invitado&&/^\d{4}$/.test(k)?'&sala='+k:''));}
+{const k=new URLSearchParams(location.search).get('sala');if(/^\d{4}$/.test(k||''))document.getElementById('codigo').value=k;}
 // Anfitrión: cada invitado recibe un número y todo lo que manda se reparte a los demás
 function aceptar(c){
   if(c.jid!==undefined)return;let id=1;while(clientes.has(id))id++;
   if(id>=MAXJ){c.on('open',()=>{c.send({t:'lleno'});setTimeout(()=>c.close(),400);});return;}
-  c.jid=id;clientes.set(id,c);
-  c.on('open',()=>{
-    con=con||{get open(){return clientes.size>0;},send:d=>{for(const k of clientes.values())if(k.open)k.send(d);}};
-    c.send({t:'hola',id,otros:[...clientes.keys()].filter(k=>k!==id)});c.send({t:'ver',de:0,v:VERSION});c.send({t:'mu',de:0,i:mundo.fase==='calma'?mundo.i:mundo.sig,p:[0,8,0],r:1});
-    entraR(id);if(partida.on)sumarTarde(id);else if(sandbox)c.send({t:'sb',de:0,on:1});c.send(fotoItems());estado('Código '+codigoSala+' · '+(clientes.size+1)+' de '+MAXJ+' jugadores. Entra en VR y elige el modo.');avisar('Se conectó '+nombreDe(id));if(panel.modo==='modos'&&panel.g.visible)montar('modos');
-  });
-  c.on('data',d=>{if(c.jid==null)return;d.de=c.jid;if(d.para!==undefined&&d.para!==0){clientes.get(d.para)?.send(d);return;}if(d.para===undefined&&!['bh','ver','pm'].includes(d.t))for(const [k,o] of clientes)if(k!==c.jid&&o.open)o.send(d);recibir(d);});
+  c.jid=id;clientes.set(id,c);let listo=false;
+  // Primero se comparan las versiones; hasta entonces no entra al juego ni recibe nada de él
+  const fuera=v=>{if(c.jid==null)return;c.jid=null;clientes.delete(id);if(c.open)c.send({t:'vieja',de:0,v:VERSION});setTimeout(()=>c.close(),500);
+    if(v>VERSION){avisoVersion(v);avisar('Hay una versión nueva del juego: actualiza');estado('Alguien quiso entrar con la versión '+v+' y tú tienes la '+VERSION+'. Toca «Actualizar» y crea la sala otra vez.');}
+    else{avisar('Alguien intentó entrar con otra versión');estado('Código '+codigoSala+'. Alguien intentó entrar con '+(v?'la versión '+v:'una versión anterior')+' y no pudo. Pídele que abra: '+enlaceVersion(VERSION));}};
+  c.on('open',()=>{c.send({t:'ver',de:0,v:VERSION});setTimeout(()=>{if(!listo)fuera(0);},6000);});
+  const admitir=tok=>{listo=c.listo=true;
+    con=con||{get open(){return clientes.size>0;},send:d=>{for(const k of clientes.values())if(k.open&&k.listo)k.send(d);}};
+    c.send({t:'hola',id,otros:[...clientes].filter(([k,o])=>k!==id&&o.listo).map(([k])=>k)});c.send({t:'mu',de:0,i:mundo.fase==='calma'?mundo.i:mundo.sig,p:[0,8,0],r:1});
+    entraR(id);if(partida.on)sumarTarde(id);else if(sandbox)c.send({t:'sb',de:0,on:1});c.send(fotoItems());estado('Código '+codigoSala+' · '+(clientes.size+1)+' de '+MAXJ+' jugadores. Entra en VR y elige el modo.');avisar('Se conectó '+nombreDe(id));if(panel.modo==='modos'&&panel.g.visible)montar('modos');if(tok)unaSolaVez(id,tok);
+  };
+  c.on('data',d=>{if(c.jid==null)return;if(d.t==='ver'){if(listo)return;d.v===VERSION?admitir(d.tok):fuera(+d.v||0);return;}if(!listo)return;d.de=c.jid;if(d.para!==undefined&&d.para!==0){clientes.get(d.para)?.send(d);return;}if(d.para===undefined&&!['bh','ver','pm'].includes(d.t))for(const [k,o] of clientes)if(k!==c.jid&&o.open&&o.listo)o.send(d);recibir(d);});
   c.on('close',()=>{if(c.jid==null||clientes.get(c.jid)!==c)return;clientes.delete(c.jid);saleR(c.jid);for(const o of clientes.values())if(o.open)o.send({t:'sale',de:c.jid});if(!clientes.size)con=null;estado('Código '+codigoSala+' · '+(clientes.size+1)+' de '+MAXJ+' jugadores.');});
 }
 function enlazar(c){ // invitado
-  con=c;
-  c.on('open',()=>{enviar({t:'ver',v:VERSION,tok:TOK});estado('Conectado. ¡Entra en VR!');avisar('Conectado');});
-  c.on('data',d=>{if(d.t==='hola'){miId=d.id;yo.eq=miId;d.otros.forEach(entraR);entraR(0);ronda();avisar('Eres '+COLNOM[miId]+'. El anfitrión elige el modo');}else if(d.t==='lleno')estado('La sala ya tiene '+MAXJ+' jugadores.');else recibir(d);});
+  con=c;let listo=false;const cola=[]; // lo que llegue antes de saber la versión espera su turno
+  const fuera=v=>{if(con!==c)return;listo=null;con=null;limpiarRed();setTimeout(()=>c.close(),100);avisoVersion(v);avisar(v>VERSION?'Actualiza el juego para entrar a esa sala':'Esa sala usa una versión anterior');
+    estado(v>VERSION?'Esa sala usa la versión '+v+' y tú tienes la '+VERSION+'. Toca «Actualizar» y vuelve a unirte.':'Esa sala usa '+(v?'la versión '+v:'una versión anterior')+' y tú tienes la '+VERSION+'. Pide al anfitrión que abra '+enlaceVersion(VERSION)+' y cree la sala otra vez.');};
+  c.on('open',()=>{c.send({t:'ver',v:VERSION,tok:TOK});estado('Comprobando la versión…');setTimeout(()=>{if(listo===false)fuera(0);},6000);});
+  c.on('data',d=>{if(listo===null)return;if(d.t==='ver'||d.t==='vieja'){if(d.v!==VERSION)return fuera(+d.v||0);if(!listo){listo=true;estado('Conectado. ¡Entra en VR!');avisar('Conectado');cola.splice(0).forEach(recibe);}return;}if(d.t==='lleno')listo=true;listo?recibe(d):cola.push(d);});
+  const recibe=(d=>{if(d.t==='hola'){miId=d.id;yo.eq=miId;d.otros.forEach(entraR);entraR(0);ronda();avisar('Eres '+COLNOM[miId]+'. El anfitrión elige el modo');}else if(d.t==='lleno')estado('La sala ya tiene '+MAXJ+' jugadores.');else recibir(d);});
   c.on('close',()=>{if(con!==c)return;limpiarRed();estado('Se cerró la sala. Puedes volver a unirte con el mismo código.');avisar('Se cerró la sala');if(renderer.xr.isPresenting){invitado=false;abrirPanel('modos');}});
 }
 const MENSAJE={'peer-unavailable':'No existe una sala con ese código. Revisen el número.','unavailable-id':'Ese código ya está en uso. Crea la sala otra vez.','network':'Sin conexión con el servidor de salas. Revisa el internet.','browser-incompatible':'Este navegador no permite multijugador.'};
