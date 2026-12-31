@@ -144,6 +144,23 @@ const BORDE=146,campo=(()=>{const m=new THREE.ShaderMaterial({uniforms:{uT},tran
   fragmentShader:'uniform float uT;varying vec3 w;float hx(vec2 p){p=abs(p);return max(dot(p,vec2(.5,.8660254)),p.x);}void main(){float d=distance(w,cameraPosition);if(d>24.)discard;vec2 p=vec2(abs(w.x)>abs(w.z)?w.z:w.x,w.y)*.9,r=vec2(1.,1.7320508),h=r*.5,a=mod(p,r)-h,b=mod(p-h,r)-h,g=dot(a,a)<dot(b,b)?a:b;float l=smoothstep(.07,.0,.5-hx(g)),k=pow(max(0.,1.-d/24.),1.6),o=.5+.5*sin(d*1.4-uT*5.);float s=(l*(.35+.6*o)+.06)*k*smoothstep(.3,1.6,d);gl_FragColor=vec4(vec3(.25,.75,1.)*s,s*.3);}'});
   const o=new THREE.Mesh(new THREE.BoxGeometry(BORDE*2+2,170,BORDE*2+2),m);o.position.y=80;o.renderOrder=5;o.visible=false;scene.add(o);return o;})();
 function orilla(dt){const c=cabeza();let cerca=false;for(const e of ['x','z']){const a=Math.abs(c[e]),s=Math.sign(c[e]);if(a>BORDE-22)cerca=true;if(a>BORDE-5){vel[e]-=s*(a-BORDE+5)*dt*46;if(a>BORDE-1&&vel[e]*s>0){vel[e]=-s*Math.max(5,Math.abs(vel[e])*.6);son('burbuja',c);manos.forEach(m=>pulso(m,.3,60));}if(a>BORDE)rig.position[e]-=s*(a-BORDE);}}campo.visible=cerca;}
+// ---------- Control en el aire: géiser, resorte, hongo y plataforma ----------
+// Estira una mano o las dos hacia donde quieres ir. Con los brazos abiertos planeas; inclínalos y giras. Dura mientras te empujan y 2,5 s más
+const VUELO={v:12,baja:4,t:2.5};let dirigeT=0,dirigeA=0;
+function dirigir(t=VUELO.t){if(dirigeT<=0&&!usados.has('vuelo')){usados.add('vuelo');avisar('Estira las manos hacia donde quieres ir\nBrazos abiertos: planear');}dirigeT=Math.max(dirigeT,t);dirigeA=.25;}
+const _wV=new V(),_hV=new V();
+function gestoVuelo(){ // hacia dónde piden ir las manos (0 a 1) y si los brazos están abiertos
+  _wV.set(0,0,0);const L=[];for(const m of manos)if(m.pad){const v=m.grip.position.clone().sub(camera.position);L.push(v);const h=_hV.copy(v).setY(0).applyQuaternion(rig.quaternion),l=h.length();if(l>.3)_wV.addScaledVector(h,THREE.MathUtils.smoothstep(l,.32,.58)/l);}
+  let abre=false;if(L.length===2){const [a,b]=L,d=b.clone().sub(a),an=Math.hypot(d.x,d.z);abre=an>.95&&a.y>-.75&&b.y>-.75;if(abre){const s=d.setY(0).normalize().applyQuaternion(rig.quaternion),t=THREE.MathUtils.clamp((a.y-b.y)/.4,-1,1);if(Math.abs(t)>.2)_wV.addScaledVector(s,t);}}
+  if(_wV.lengthSq()>1)_wV.normalize();return {q:_wV,abre};
+}
+function vueloManos(dt){
+  dirigeA-=dt;for(const h of rebotes)if(h.t>uT.value+.3&&vel.y>12){dirigir();break;} // hongo saltarín
+  if(dirigeT<=0)return;dirigeT-=dt;if(dirigeA<=0&&(enSuelo>0||manos.some(m=>m.ancla))||tabla.t>0||alas||manos.some(m=>m.red||m.ing)){dirigeT=0;return;}
+  const {q,abre}=gestoVuelo(),k=q.length();
+  if(k>.05){const h=Math.hypot(vel.x,vel.z),r=Math.max(VUELO.v*k,(vel.x*q.x+vel.z*q.z)/k),e=1-Math.exp(-dt*3.2);vel.x+=(q.x/k*r-vel.x)*e;vel.z+=(q.z/k*r-vel.z)*e;if(Math.random()<.25)fx({tp:11,p:cabeza().add(alAzar(.9)).setY(cabeza().y-.6),c:'#e8f6ff',s:.1,vida:.35,vel:vel.clone().multiplyScalar(.35)});}
+  if(abre&&vel.y<-VUELO.baja){vel.y+=(-VUELO.baja-vel.y)*(1-Math.exp(-dt*7));if(vel.y<-VUELO.baja-3)vel.y=-VUELO.baja-3;}
+}
 // Gravedad al bajar en caída libre. Al subir, con telaraña, alas, tabla, pared, objeto en la mano o en La Rejilla sigue siendo 9.8
 const G_BAJA=12,caeLibre=()=>vel.y<0&&enSuelo<=0&&pared<=0&&!alas&&!(gravT>0)&&!(lentoT>0)&&REGLA.grav()===1&&!manos.some(m=>m.red||m.ancla||m.ing||m.liana);
 function fisica(dt){
@@ -151,7 +168,7 @@ function fisica(dt){
   pared-=dt;if(!monta&&!rodea){vel.y-=(caeLibre()?G_BAJA:9.8)*dt*(pared>0?.35:1)*REGLA.grav();evitarPared(dt);llegar(dt);if(!manos.some(m=>m.ancla))cuerdas(dt);}{const k=manos.find(m=>m.ing?.D.lleva);if(k){const q=k.ing;vel.copy(q.asaP).sub(posMano(k)).multiplyScalar(15).add(q.v).clampLength(0,22);enSuelo=0;}}orilla(dt);
   if(pared>0&&vel.y<-2)vel.y=-2;
   vel.multiplyScalar(1-.05*dt);
-  gravT-=dt;if(gravT>0){vel.y+=9.8*dt*.88;if(vel.y<-2.5)vel.y=-2.5;}
+  vueloManos(dt);gravT-=dt;if(gravT>0){vel.y+=9.8*dt*.88;if(vel.y<-2.5)vel.y=-2.5;}
   for(const m of manos)if(m.pad){const y=m.grip.position.y*1.35;m.vyL=(m.vyL||0)*.6+(m.yL===undefined?0:THREE.MathUtils.clamp((y-m.yL)/dt,-12,12))*.4;m.yL=y;}
   const previa=rig.position.clone();
   rig.position.addScaledVector(vel,dt);

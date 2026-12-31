@@ -78,7 +78,7 @@ const impulsos=[[6,-8],[36,0],[-36,0],[0,38],[0,-38],[52,30],[-52,-30],[66,-30],
 function dinamica(dt){
   const c=cabeza();
   for(const i of impulsos){i.t-=dt;i.g.rotation.y+=dt;
-    if(i.t<0&&c.y-(i.y||0)<2&&c.y>(i.y||0)&&Math.hypot(c.x-i.x,c.z-i.z)<(i.r||1.3)){i.t=1;vel.y=15;manos.forEach(m=>{m.ancla=null;pulso(m,.9,120);});onda(new V(i.x,(i.y||0)+.2,i.z),'#39d5ff',2.5);son('impulso',new V(i.x,(i.y||0)+1,i.z));}}
+    if(i.t<0&&c.y-(i.y||0)<2&&c.y>(i.y||0)&&Math.hypot(c.x-i.x,c.z-i.z)<(i.r||1.3)){i.t=1;vel.y=15;dirigir();manos.forEach(m=>{m.ancla=null;pulso(m,.9,120);});onda(new V(i.x,(i.y||0)+.2,i.z),'#39d5ff',2.5);son('impulso',new V(i.x,(i.y||0)+1,i.z));}}
   for(let i=flotantes.length-1;i>=0;i--){const f=flotantes[i];f.t-=dt;f.s.visible=true;f.s.position.y+=dt*.7;f.s.material.opacity=Math.min(1,f.t/f.dur*2.5);if(f.t<0){scene.remove(f.s);f.s.material.dispose();flotantes.splice(i,1);}}
   const tq=cegar>0?1:conf.vineta?Math.min(1,Math.max(0,(vel.length()-5)/9)):0;tunel.material.opacity+=(tq-tunel.material.opacity)*Math.min(1,dt*(cegar>0?30:7));tunel.visible=tunel.material.opacity>.02;
   dolor=Math.max(0,dolor-dt*1.8);vineta.visible=dolor>.01;vineta.material.opacity=dolor*.75;
