@@ -350,20 +350,18 @@ function inventario(m,p){if(bloqueado())return avisaBloqueo();
 }
 
 // Sandbox: enemigos con cuerpo, salto, armas y poderes
-const MODB={};function piezasBot(t){if(MODB[t])return MODB[t];const hacer=()=>{const C=cuerpoBot(t),G=g=>fundir(g).children.find(o=>o.isMesh).geometry;return {t:G(C.torso),c:G(C.cab),p:G(C.pierna()),b:[G(C.brazo(-1)),G(C.brazo(1))]};};return MODB[t]={ce:hacer(),le:ligero(.45,hacer)};}
+const MODB={};function piezasBot(t){if(MODB[t])return MODB[t];const hacer=()=>geoHuesos(cuerpoBot(t));return MODB[t]={ce:hacer(),le:ligero(.45,hacer)};} // un cuerpo articulado, una sola malla
 const pozos=[];
 const bots=[[30,30,'pistola'],[-30,30,'espada'],[0,60.1,'fuego'],[30,-30,'espada'],[-30,-30,'pistola'],[0,-60,'fuego']].map(([x,z,a])=>[x,z>60?z-6:z,a]).map(([x,z,tipo])=>{
   const obj=new THREE.Group();
-  const MB=piezasBot(tipo),golpeV={value:0},mt=fis('#ffffff',0,.6,0,{vc:1,lote:1,doble:1,golpe:golpeV}),mallas=[],pz=(a,b,x=0,y=0)=>{const g=new THREE.Group(),m=new THREE.Mesh(a,mt);m.userData.g=[a,b];mallas.push(m);g.add(m);g.position.set(x,y,0);obj.add(g);return g;};
-  pz(MB.ce.t,MB.le.t);const cab=pz(MB.ce.c,MB.le.c,0,1.64);
-  const piernas=[-1,1].map(l=>pz(MB.ce.p,MB.le.p,.12*l,.7)),brazos=[-1,1].map((l,i)=>pz(MB.ce.b[i],MB.le.b[i],.3*l,1.33));
+  const MB=piezasBot(tipo),golpeV={value:0},huesos=nuevosHuesos(),mallas=[new THREE.Mesh(MB.ce,matHuesos(golpeV,huesos))];mallas[0].userData.g=[MB.ce,MB.le];obj.add(mallas[0]);
   const burbujaB=new THREE.Mesh(new THREE.SphereGeometry(1.15,28,20),matEscudo('#c08bff'));burbujaB.position.y=1;burbujaB.scale.set(.85,1.05,.85);burbujaB.visible=false;obj.add(burbujaB);
-  const brazoI=brazos[0],brazoD=brazos[1];
+  const brazoD=new THREE.Group();brazoD.matrixAutoUpdate=false;obj.add(brazoD); // el antebrazo derecho lleva el arma
   const arma2=tipo==='fuego'?esfera('fuego',.12):modelo(tipo==='espada'?'espada':'pistola');
-  if(tipo!=='fuego')arma2.rotation.x=-Math.PI/2;
-  arma2.position.set(0,-.5,0);brazoD.add(arma2);
+  if(tipo!=='fuego')arma2.rotation.x=tipo==='espada'?2.45:-Math.PI/2; // la hoja sigue la línea del antebrazo, un poco levantada
+  arma2.position.set(0,-.5+BRAZO,0);brazoD.add(arma2);
   const tela=crearTela(100),barra=tela.s;scene.add(obj);
-  return {obj,mallas,barra,tela,cab,armaV:arma2,golpeV,burbuja:burbujaB,escudo:0,congelado:0,brazoI,brazoD,piernas,arma:tipo,casa:new V(x,0,z),vel:new V(),vida:100,espera:1,mist:0,t:0,lento:0,tiro:1,golpe:0,swing:0,salto:0,suelo:false};
+  return {obj,mallas,huesos,barra,tela,armaV:arma2,golpeV,burbuja:burbujaB,escudo:0,congelado:0,brazoD,arma:tipo,casa:new V(x,0,z),vel:new V(),vida:100,espera:1,mist:0,t:0,lento:0,tiro:1,golpe:0,swing:0,salto:0,suelo:false};
 });
 const centroBot=b=>b.obj.position.clone().setY(b.obj.position.y+.9);
 function tocaEnemigo(linea,limite){

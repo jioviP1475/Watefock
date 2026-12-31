@@ -215,14 +215,14 @@ function practica(dt){
       b.tiro=(P?2.6:3.5)*D.c;const dir=mira.clone().normalize();lanzar('fuego',gun.clone().addScaledVector(dir,.6),dir.multiplyScalar(16),true,false,true);const pr=proyectiles[proyectiles.length-1];pr.eqB=b.eq;pr.por=b.id;pr.dano=Math.round(D.d*1.8);son('lanza_fuego',gun,.8);
       if(P)enviar({t:'p',k:'fuego',p:F3(pr.obj.position.toArray()),v:F3(pr.vel.toArray())});
     }
-    animarBot(b,Math.hypot(b.vel.x,b.vel.z)>.5,t,lejos<30&&!!jug);
+    animarBot(b,dt,lejos<34?jug:null,lejos<30&&!!jug);
   }
   vuelvenSandbox(dt0);
 }
 function vuelvenSandbox(dt){for(const o of sandbox?[...poderes,...frutas]:[]){if(o.obj.visible||o.extra){o.vuelve=5;continue;}o.vuelve-=dt;if(o.vuelve<0&&o.obj.position.distanceTo(cabeza())>5)o.obj.visible=true;}}
-function animarBot(b,andando,t,apuntaA){
-  const ph=t*9+b.casa.x;b.piernas[0].rotation.x=andando?Math.sin(ph)*.6:0;b.piernas[1].rotation.x=andando?-Math.sin(ph)*.6:0;b.brazoI.rotation.x=andando?-Math.sin(ph)*.5:0;
-  b.brazoD.rotation.x=b.prep>0?-2.9:b.swing>0?-2.4+(1-b.swing/.4)*2.7:(b.recT>0?-.75+Math.sin(t*13)*.14:apuntaA?-1.5:(andando?Math.sin(ph)*.5:0));b.barra.position.copy(b.obj.position).setY(b.obj.position.y+2.25);ponerMarca(b.marca,b.obj.position,b.eq,true,2.85);
+function animarBot(b,dt,mira,apuntaA){
+  animarCuerpo(b,b.congelado>0?0:dt,mira,apuntaA);
+  b.barra.position.copy(b.obj.position).setY(b.obj.position.y+2.25);ponerMarca(b.marca,b.obj.position,b.eq,true,2.85);
 }
 // ---- Los invitados reciben los bots del anfitrión ----
 const estadoBots=()=>bots.filter(b=>(b.enJuego||sandbox)&&b.obj.visible).map(b=>[b.id-100,...b.obj.position.toArray().map(v=>+v.toFixed(2)),+b.obj.rotation.y.toFixed(2),Math.max(0,Math.ceil(b.vida)),(b.prep>0?1:0)|(b.swing>0?2:0)|(b.escudo>0?4:0)|(b.congelado>0?8:0)|(b.desarme>0?16:0)]);
@@ -231,7 +231,7 @@ function botsRemotos(dt){
   const t=performance.now()/1000;for(const b of bots){if(!b.obj.visible||!b.red)continue;b.golpeV.value=Math.max(0,b.golpeV.value-dt*5);b.swing-=dt;if(b.escudo>0)pasoEscudo(b.burbuja.material,dt);
     // si una habilidad mía lo frenó, lanzó o movió, se lo cuento al anfitrión
     b.av=(b.av||0)-dt;const mov=b.congelado>0&&b.obj.position.distanceTo(b.red)>.6,em=b.empuje&&b.empuje.lengthSq()>.5,sube=b.vel.y>1||b.vel.y<-8;if(b.av<0&&(b.congelado>.05||b.crono>0||em||sube)){b.av=.12;enviar({t:'bh',para:0,i:b.id-100,c:b.congelado>0?+b.congelado.toFixed(1):b.crono>0?.25:undefined,em:em?F3(b.empuje.toArray()):undefined,y:sube?b.vel.y:undefined,p:mov?F3(b.obj.position.toArray()):undefined});b.congelado=0;b.empuje?.set(0,0,0);b.vel.y=0;b.guia=mov?.3:0;}
-    if((b.guia=(b.guia||0)-dt)<=0){const a=b.obj.position,l=a.distanceTo(b.red);if(l>9)a.copy(b.red);else a.lerp(b.red,1-Math.exp(-11*dt));b.and=l>.08;}const k=((b.redR-b.obj.rotation.y+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;b.obj.rotation.y+=k*Math.min(1,dt*10);animarBot(b,b.and,t,true);}
+    if((b.guia=(b.guia||0)-dt)<=0){const a=b.obj.position,l=a.distanceTo(b.red);if(l>9)a.copy(b.red);else a.lerp(b.red,1-Math.exp(-11*dt));b.and=l>.08;}const k=((b.redR-b.obj.rotation.y+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;b.obj.rotation.y+=k*Math.min(1,dt*10);{const o=cabeza();animarBot(b,dt,b.obj.position.distanceToSquared(o)<1156?o:null,true);}}
 }
 // ===================================================================
 //  SIETE OBJETOS · cada uno con su gesto, su mecánica y su función

@@ -35,6 +35,7 @@ entrar.onclick=async()=>{
     s.addEventListener('end',()=>{ui.hidden=false;pausado=false;tuto.on=false;botsOn=true;panel.g.visible=false;cartel.visible=true;});
     s.addEventListener('visibilitychange',()=>{if(s.visibilityState!=='visible'&&!con&&!(panel.g.visible&&panel.modo!=='tutorial'))abrirPanel('pausa');}); // abriste el menú del visor
     renderer.xr.setFramebufferScaleFactor(cal.esc);await renderer.xr.setSession(s);renderer.xr.setFoveation?.(cal.fov);
+    if(/Quest|OculusBrowser/.test(navigator.userAgent)&&s.frameRate>72&&[...(s.supportedFrameRates||[])].includes(72))s.updateTargetFrameRate(72).catch(()=>{}); // el visor pide 90: con 72 hay más tiempo para dibujar cada cuadro
   }catch(e){entrar.textContent='No se pudo iniciar VR: '+e.message;}
 };
 addEventListener('resize',()=>{
