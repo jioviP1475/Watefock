@@ -81,7 +81,7 @@ function definir(t,D){
 }
 function cajaIngenio(q){const b=new THREE.Box3(),t=new THREE.Box3();for(const k in q.D.mallas)if(Array.isArray(q.D.partes[k])&&!q.no?.[k]){const g=q.D.mallas[k].geometry;if(!g.boundingBox)g.computeBoundingBox();const m=q.m[k];for(const o of Array.isArray(m)?m:[m])b.union(t.copy(g.boundingBox).applyMatrix4(o));}return b;}
 // ---- Sitios ----
-const huecoI=(p,r)=>{for(let i=Math.floor((p.x-r)/TC);i<=Math.floor((p.x+r)/TC);i++)for(let j=Math.floor((p.z-r)/TC);j<=Math.floor((p.z+r)/TC);j++)for(const b of celdas.get(claveC(i,j))||[])if(!b.fijo&&b.distanceToPoint(p)<r)return false;return true;},estorbos=[[2.6,14],[-33,-14],[33,17],[0,-24],[-30,26],[0,4],[0,20]];
+const huecoI=(p,r)=>{for(let i=Math.floor((p.x-r)/TC);i<=Math.floor((p.x+r)/TC);i++)for(let j=Math.floor((p.z-r)/TC);j<=Math.floor((p.z+r)/TC);j++)for(const b of celdas.get(claveC(i,j))||[])if(!b.fijo&&b.distanceToPoint(p)<r)return false;return true;},estorbos=[[2.6,14],[-33,-14],[33,17],[0,-24],[-30,26],[0,4],[0,9],[0,20]];
 // Reparte n lugares lo más separados posible, con más densidad cerca del centro
 function esparcir(L,n,sep){const r=[];L=L.map(p=>({p,k:rI()*30+Math.hypot(p.x,p.z)*.35})).sort((a,b)=>a.k-b.k);for(const o of L){if(r.length>=n)break;if(r.every(q=>q.distanceTo(o.p)>sep))r.push(o.p);}return r;}
 let callesI=[],techosI=[];
@@ -265,8 +265,8 @@ definir('nodo',{n:'Riel de luz',w:4,c:'#4dffd2',ayuda:'toca el nodo y agárrate 
     disco:[seccion(new THREE.CylinderGeometry(.27,.27,.05,6),FI('#0a1322',.6,.2),0,0,0,1,[Math.PI/2,0,0]),seccion(new THREE.TorusGeometry(.28,.022,6,6),FI('#4dffd2',0,.3,1.8)),...[0,1,2].map(i=>seccion(new THREE.BoxGeometry(.11,.035,.075),FI('#d8fff4',0,.3,1.6),-.1+i*.1,-.09+i*.09,0))],losas:{geo:new THREE.BoxGeometry(1,1,1),modo:3}},
   sitios(){const L=[];for(const p of callesI){const E=techosI.filter(t=>{const d=Math.hypot(t.x-p.x,t.z-p.z);return d>10&&d<34&&t.y>9&&t.y<34&&huecoI(t.clone().setY(t.y+2),1.5);}).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)).slice(0,5);for(const t of E){const C=this.curva(p,t);if(C){p.C=C;L.push(p);break;}}}return esparcir(L,9,24).map(p=>[p,0,{C:p.C}]);},
   // Curva de la calle a la azotea: sube por fuera de la fachada, pasa el borde y entra. Solo donde quepa una persona colgada
-  curva(p,t){const d=new V(t.x-p.x,0,t.z-p.z),D=d.length();d.divideScalar(D);const w=rayar(new V(p.x,t.y-1,p.z),d,D),f=w?w.distance:D*.8;if(f<4)return null;const Y=t.y+2.1,at=(u,y)=>p.clone().addScaledVector(d,u).setY(y),y0=p.y+1.9,al=k=>y0+(Y-y0)*k;
-    const C=[at(1.1,y0),at(f*.34,al(.13)),at(f*.70,al(.60)),at(f-1.7,Math.max(al(.98),Y+.8)),at(Math.min(D-.4,f+1.6),Y+.9),at(D,Y)],P=this.puntos(C,1);
+  curva(p,t){const d=new V(t.x-p.x,0,t.z-p.z),D=d.length();d.divideScalar(D);const w=rayar(new V(p.x,t.y-1,p.z),d,D),f=w?w.distance:D*.8;if(f<4)return null;const Y=t.y+3,at=(u,y)=>p.clone().addScaledVector(d,u).setY(y),y0=p.y+1.9,al=k=>y0+(Y-y0)*k;
+    const C=[at(1.1,y0),at(f*.34,al(.13)),at(f*.70,al(.60)),at(f-1.7,Math.max(al(.98),Y+.8)),at(Math.min(D-.4,f+1.6),Y+.8),at(D,Y-.35)],P=this.puntos(C,1);
     for(let i=3;i<P.length;i++)if(!huecoI(P[i],.95)||!huecoI(P[i].clone().setY(P[i].y-1.2),.75))return null;return C;},
   puntos(C,e=.5){const c=new THREE.CatmullRomCurve3(C,false,'centripetal');return c.getSpacedPoints(Math.max(4,Math.round(c.getLength()/e)));},
   // En el Sandbox: a la azotea más cercana hacia delante, o un arco libre que te lanza
@@ -286,7 +286,7 @@ definir('nodo',{n:'Riel de luz',w:4,c:'#4dffd2',ayuda:'toca el nodo y agárrate 
     if(m){q.sp=Math.min(18,q.sp+dt*6.5);if(q.sg>0)q.sp=Math.min(q.sp,4+Math.max(0,q.Ln-q.s)*1.8);q.s+=q.sg*q.sp*dt;const fin=q.sg>0?q.s>=q.Ln:q.s<=0;this.en(q,q.s,q.asaP);this.tan(q,q.s,q.v).multiplyScalar(q.sg*q.sp);roce(m,.05+q.sp*.006,12);if(Math.floor(q.s/4)!==q.no0){q.no0=Math.floor(q.s/4);son('nota',q.asaP,.35,.7+q.sp*.035);}fx({tp:11,p:q.asaP,c:'#4dffd2',s:.16,vida:.35,vel:q.v.clone().multiplyScalar(-.2).add(alAzar(1))});if(fin||posMano(m).distanceTo(q.asaP)>3&&q.s>2){q.llega=fin&&q.sg>0;soltarIngenio(m);}}
     const n=q.v0.length,L=q.Ln/n,N=Math.ceil(n*q.k),ap=q.to<2.6&&!m&&Math.floor(q.to*7)%2;q.m.losas=ap?[]:q.v0.slice(0,N);for(let i=0;i<q.m.losas.length;i++){const s=(i+.5)*L;this.en(q,s,_hR);q.m.losas[i].compose(_hR,_qI.setFromUnitVectors(_zR,this.tan(q,s,_tR)),_sI.set(.10,.10,L*.94));}
     if(q.to<=0){son('burbuja_pop',q.p,.6);this.cierra(q);q.cd=3;}},
-  abre(q,mio,C){q.to=18;q.k=0;C=C||q.C||this.libre(q);q.P=this.puntos(C);q.dl=0;for(let i=1;i<q.P.length;i++)q.dl+=q.P[i].distanceTo(q.P[i-1]);q.Ln=q.dl;q.dl/=q.P.length-1;usado('nodo');son('revela',q.p);fogonazo(q.obj.position,'#4dffd2',6,12,.4);onda(q.obj.position,'#4dffd2',2.4);if(mio)envI(q,'abre',{c:C.map(v=>A2(v))});},
+  abre(q,mio,C){q.to=18;q.k=0;C=q.Ca=C||q.C||this.libre(q);q.P=this.puntos(C);q.dl=0;for(let i=1;i<q.P.length;i++)q.dl+=q.P[i].distanceTo(q.P[i-1]);q.Ln=q.dl;q.dl/=q.P.length-1;usado('nodo');son('revela',q.p);fogonazo(q.obj.position,'#4dffd2',6,12,.4);onda(q.obj.position,'#4dffd2',2.4);if(mio)envI(q,'abre',{c:C.map(v=>A2(v))});},
   golpe(q,imp,mio){if(q.to<=0&&q.cd<=0)this.abre(q,mio);},red(q,d){if(d.a==='abre'&&q.to<=0)this.abre(q,false,d.c&&d.c.map(v=>new V().fromArray(v)));}});
 const _hR=new V(),_tR=new V(),_zR=new V(0,0,1);
 const COLP=['#4dffd2','#ff4f9e','#ffd23d','#6a9bff'];
@@ -294,7 +294,7 @@ definir('puerta',{n:'Puerta de datos',w:4,c:'#4dffd2',ayuda:'crúzala',r:0,cy:1.
   partes:{base:[seccion(new THREE.CylinderGeometry(.95,1.15,.14,6),FI('#0a1322',.6,.25,0,13),0,.07,0),...[-1,1].map(s=>seccion(new THREE.BoxGeometry(.24,.5,.34),FI('#101c30',.6,.25,0,13),s*.62,.32,0,1,[0,0,s*.5]))],
     marco:[seccion(new THREE.TorusGeometry(1.24,.075,6,6),FI('#8a93a6',.5,.3),0,1.45,0,1,[0,0,Math.PI/6]),seccion(new THREE.TorusGeometry(1.13,.028,6,6),FI('#ffffff',0,.3,1.7),0,1.45,0,1,[0,0,Math.PI/6]),...Array.from({length:6},(_,i)=>{const a=i*1.0472+Math.PI/6;return seccion(new THREE.BoxGeometry(.26,.26,.22),FI('#8a93a6',.5,.3),Math.cos(a)*1.25,1.45+Math.sin(a)*1.25,0,1,[0,0,a]);})],
     film:{geo:new THREE.CircleGeometry(1.12,6).rotateZ(Math.PI/6).translate(0,1.45,0),modo:1}},
-  sitios(){const A=esparcir(callesI,4,34),B=esparcir(techosI.filter(p=>p.y>12&&p.y<70),4,24),L=[];A.forEach((p,i)=>{if(!B[i])return;const b=B[i],an=[0,1,2,3].map(k=>k*1.5708).sort((x,y)=>this.libre(b,y)-this.libre(b,x))[0];L.push([p,p.eje?Math.PI/2:0,{par:i,col:new THREE.Color(COLP[i])}],[b,an,{par:i,col:new THREE.Color(COLP[i])}]);});return L;},
+  sitios(){const A=esparcir(callesI,4,34),B=esparcir(techosI.filter(p=>p.y>12&&p.y<70&&!ingenios.some(o=>o.t==='nodo'&&o.C&&Math.hypot(o.C[5].x-p.x,o.C[5].z-p.z)<6)),4,24) /* que un riel no te deje caer dentro de una puerta */,L=[];A.forEach((p,i)=>{if(!B[i])return;const b=B[i],an=[0,1,2,3].map(k=>k*1.5708).sort((x,y)=>this.libre(b,y)-this.libre(b,x))[0];L.push([p,p.eje?Math.PI/2:0,{par:i,col:new THREE.Color(COLP[i])}],[b,an,{par:i,col:new THREE.Color(COLP[i])}]);});return L;},
   libre(p,a){const w=rayar(p.clone().setY(p.y+1.4),new V(Math.sin(a),0,Math.cos(a)),12);return w?w.distance:12;},
   nace(q){q.nor=new V(Math.sin(q.an),0,Math.cos(q.an));},
   // Ventana con la foto del otro lado: se toma al acercarte y se renueva cada 20 s
