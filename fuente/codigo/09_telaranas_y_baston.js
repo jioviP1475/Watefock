@@ -52,12 +52,18 @@ const tunel=(()=>{const v=document.createElement('canvas');v.width=v.height=128;
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}));s.position.z=-.45;s.scale.setScalar(2.6);s.renderOrder=7;s.visible=false;camera.add(s);return s;})();
 const vineta=(()=>{const v=document.createElement('canvas');v.width=v.height=128;const g=v.getContext('2d'),d=g.createRadialGradient(64,64,26,64,64,64);d.addColorStop(0,'#ff2a5000');d.addColorStop(1,'#ff2a50ff');g.fillStyle=d;g.fillRect(0,0,128,128);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),transparent:true,opacity:0,depthTest:false,depthWrite:false}));s.position.z=-.5;s.scale.setScalar(1.7);s.renderOrder=12;s.visible=false;camera.add(s);return s;})();
+// El borde rojo se carga hacia el lado de donde vino el golpe. En el Sandbox dice además quién fue
+let pegaT=-99;const ladoG=new V();
+function quienPega(d,dir,por){
+  ladoG.set(0,0,0);if(dir&&dir.lengthSq()>.01)ladoG.copy(dir).normalize().negate().applyQuaternion(rig.quaternion.clone().multiply(camera.quaternion).invert());
+  if(!sandbox||relojJuego-pegaT<8)return;const b=bots.find(b=>b.id===por);if(!b)return;pegaT=relojJuego;avisar('Te ataca un enemigo con '+({pistola:'pistola',espada:'espada',fuego:'fuego'}[b.arma]||b.arma)+': −'+d+'\nMenú › Pruebas › Atacan: no');
+}
 function recibirDano(d,k,desde,por){ // desde: dirección en la que viaja el golpe
   if(invul>0||muerto>0||!puedeDanar())return;if(por!=null&&por!==miId){golpePor=por;golpeT=relojJuego;}tension(.25);
   if((k||desde)&&parar(d,desde||k))return;
   d=Math.round(defensa(d,desde||k));if(d<=0){marcador();return;}
   if(d>10)manos.forEach(quitarOrbe); // un golpe fuerte interrumpe la carga
-  if(!probar.inv||!sandbox)vida-=d;finCapa();dolor=Math.min(1,.35+d/60);
+  if(!probar.inv||!sandbox)vida-=d;finCapa();dolor=Math.min(1,.35+d/60);quienPega(d,desde||k,por);
   if(k){vel.addScaledVector(k,REGLA.empuje());vel.y+=1.5;manos.forEach(m=>m.ancla=null);}
   manos.forEach(m=>pulso(m,d>10?1:.4,d>10?120:50));son('dano',null,Math.min(1.1,.45+d/70));
   if(vida<=0){
@@ -81,7 +87,7 @@ function dinamica(dt){
     if(i.t<0&&c.y-(i.y||0)<2&&c.y>(i.y||0)&&Math.hypot(c.x-i.x,c.z-i.z)<(i.r||1.3)){i.t=1;vel.y=15;dirigir();manos.forEach(m=>{m.ancla=null;pulso(m,.9,120);});onda(new V(i.x,(i.y||0)+.2,i.z),'#39d5ff',2.5);son('impulso',new V(i.x,(i.y||0)+1,i.z));}}
   for(let i=flotantes.length-1;i>=0;i--){const f=flotantes[i];f.t-=dt;f.s.visible=true;f.s.position.y+=dt*.7;f.s.material.opacity=Math.min(1,f.t/f.dur*2.5);if(f.t<0){scene.remove(f.s);f.s.material.dispose();flotantes.splice(i,1);}}
   const tq=cegar>0?1:conf.vineta?Math.min(1,Math.max(0,(vel.length()-5)/9)):0;tunel.material.opacity+=(tq-tunel.material.opacity)*Math.min(1,dt*(cegar>0?30:7));tunel.visible=tunel.material.opacity>.02;
-  dolor=Math.max(0,dolor-dt*1.8);vineta.visible=dolor>.01;vineta.material.opacity=dolor*.75;
+  dolor=Math.max(0,dolor-dt*1.8);vineta.position.x=-ladoG.x*.20;vineta.position.y=Math.max(0,ladoG.z)*.14;vineta.visible=dolor>.01;vineta.material.opacity=dolor*.75;
   bots.forEach(b=>{if(b.obj.visible)b.tela.paso(dt,partida.on&&partida.modo!=='todos'?COLEQ[b.eq]:'#ff5264',b.escudo/45);else if(b.tela.al)b.tela.apagar();});
 }
 
