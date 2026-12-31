@@ -141,7 +141,7 @@ function pasoNuevos(dt){
     if(a.papel){a.papel.userData.t+=dt;const k=Math.min(1,a.papel.userData.t*2.2);a.papel.position.set(0,.02+k*.075,.035);a.papel.rotation.x=-.25*k;}
     if(a.uno&&((a.unoT-=dt)<0||!m)){a.uno=null;}if(a.lin)a.lin.visible=a.pol.visible=!!a.uno;if(a.uno){const p=a.uno.p();luz(p,'#ff5a7a',3,7);if(!a.lin){a.lin=new THREE.Mesh(tubo,matArco('#ff5a7a'));a.lin.frustumCulled=false;a.pol=new THREE.Mesh(new THREE.TorusGeometry(.5,.03,8,30),basico('#ff5a7a'));scene.add(a.lin,a.pol);}estirar(a.lin,new V(0,.03,-.2).applyQuaternion(a.obj.quaternion).add(a.obj.position),p);a.lin.scale.x=a.lin.scale.z=.35;a.pol.position.copy(p);a.pol.lookAt(cabeza());a.pol.scale.setScalar((1+.15*Math.sin(relojJuego*7))*(.6+p.distanceTo(cabeza())*.03));if(Math.random()<.5)fx({tp:11,p:p.clone().add(alAzar(.7)),c:'#ff5a7a',s:.12,vida:.3});}
   }
-  {const m=manos.find(q=>q.arma?.tipo==='camara');if(m&&muerto<=0)pasoCamara(m,m.arma,dt);else if(visor.g)visor.g.visible=false;}
+  {const m=manos.find(q=>q.arma?.tipo==='camara');if(m&&muerto<=0)pasoCamara(m,m.arma,dt);else if(visor.g){visor.g.visible=false;resaltar(null);}}
   pasoTabla(dt);pasoGomas(dt);
   if(capa.t>0){capa.t-=dt;if(Math.random()<.35)fx({tp:0,p:cabeza().add(new V((Math.random()-.5)*.9,-.7-Math.random()*.6,(Math.random()-.5)*.9)),c:'#8f7bff',s:.05,vida:.6});if(capa.t<=0){capa.t=.01;finCapa();}}
   const inv2=capa.t>0;if(inv2!==capa.v){capa.v=inv2;torso.visible=!inv2;brazos.forEach(b=>b.forEach(t=>t.material=inv2?matAura('#8f7bff'):t.userData.mat||(t.userData.mat=t.material)));}

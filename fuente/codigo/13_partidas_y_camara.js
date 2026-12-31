@@ -255,7 +255,7 @@ const USO={
       if(g){a.ponT+=dtReal;if(a.ponT>.4){a.ponT=0;m.bloq=true;pulso(m,1,120);ponerCopia(m,a,false);}}else{a.ponT=0;ponerCopia(m,a,true);}return;}
     a.ponT=0;if(!nuevo||a.espera>0)return;const o=posMano(m),d=apunta(m);
     if(!a.foto){
-      const f=sujetoFoto(o,d);a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar('Apunta a cualquier objeto');son('error');return;}
+      const f=sujetoFoto(o,d,a.est);a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar(a.est?'Apunta a un edificio\nA o X: volver a objetos':'Apunta a un objeto\nA o X: copiar edificios');son('error');return;}
       a.foto=f;f.fig=hacerFigura(f.D);f.yaw0=Math.atan2(d.x,d.z);a.papel=papelFoto(f);a.papel.position.set(0,.03,.03);a.papel.userData.t=0;a.obj.add(a.papel);visor.pos=null;avisar((seSuelta(f.D)?'Toca: cae · Mantén: queda fijo':'Gatillo: colocar')+'\nPalanca: acercar · Otra mano: girar');
     }else if(seSuelta(a.foto.D)){a.ponT=.001;roce(m,.15,20);}else ponerCopia(m,a,false);
   },
@@ -272,6 +272,9 @@ const USO={
   resortera(m,a,g,nuevo){ // con una mano: mantener y soltar el gatillo
     if(a.estira)return;if(g&&a.espera<=0){a.cg=Math.min(1,(a.cg||0)+dtReal*1.44);if(Math.random()<.2)roce(m,.1+a.cg*.15,12);}else if(!g&&a.cg>0){const k=a.cg;a.cg=0;if(k>.12)lanzarGoma(m,a,apunta(m),k);}}
 };
+// Dos modos: «Objeto», el normal, nunca toma edificios; «Estructura» se activa a propósito
+const MAXOBJ=6;
+function modoCamara(m,a){if(a.foto){soltarFoto(a);avisar('Foto descartada');son('suelta');return;}a.est=!a.est;visor.s=null;visor.t=0;son('elige');pulso(m,.5,50);avisar(a.est?'Cámara: ESTRUCTURA\nCopia edificios enteros':'Cámara: OBJETO\nCopia cosas de hasta 6 metros');}
 function ponerCopia(m,a,cae){
   const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};if(D.i!==undefined&&OBJ[D.i]?.h)D.h=OBJ[D.i].h;
   if(cae){D.cae=1;if(f.vc&&f.vc.length()>1.5)D.v0=F3(f.vc.clone().clampLength(0,9).toArray());}if(D.k==='g'||D.k==='c')D.id='k'+TOK+'_'+(++nCap);
@@ -323,8 +326,8 @@ function lugarDe(m,max){const a=puntoApunte(m,max);let p=a.p.clone();if(a.caja&&
 // De cerca, un edificio da la pared que estás mirando; de lejos, cuando cabe en la foto, el edificio entero.
 const _ident=new THREE.Quaternion(),PLOMO=new Set(['cn','i','u','r','x','cp','d','m','p','f','o']);
 const cajaOrig=o=>{const or=o.orig||(o.orig=cuna(o)),c=new V(...or.c),h=new V(...or.s).multiplyScalar(.5);return new THREE.Box3(c.clone().sub(h),c.add(h));};
-function zonaPared(gr,b,q,d){
-  const n=caraDe({caja:b,point:q},d),e=Math.abs(n.y)>.6?'y':Math.abs(n.x)>Math.abs(n.z)?'x':'z',s=n[e]<0?-1:1,B=cajaOrig(b),z=new THREE.Box3(),L={x:e==='y'?4.2:4.4,y:3.6,z:e==='y'?4.2:4.4};
+function zonaPared(gr,b,q,d,mx=0){
+  const n=caraDe({caja:b,point:q},d),e=Math.abs(n.y)>.6?'y':Math.abs(n.x)>Math.abs(n.z)?'x':'z',s=n[e]<0?-1:1,B=cajaOrig(b),z=new THREE.Box3(),L=mx?{x:mx,y:mx,z:mx}:{x:e==='y'?4.2:4.4,y:3.6,z:e==='y'?4.2:4.4};
   if(b.red&&e!=='y'){const k=e==='x'?'z':'x',r=b.red.r;if(B.max[k]-B.min[k]-2*r>2.4&&q[k]>B.min[k]+r*.6&&q[k]<B.max[k]-r*.6){B.min[k]+=r;B.max[k]-=r;}} // la parte recta, sin la esquina curva
   for(const k of ['x','y','z']){if(k===e){const c=s>0?B.max[k]:B.min[k];z.min[k]=s>0?Math.max(B.min[k],c-.4):c;z.max[k]=s>0?c:Math.min(B.max[k],c+.4);}
     else{const l=B.max[k]-B.min[k],m=Math.min(l,L[k])/2,c=l<=L[k]?(B.min[k]+B.max[k])/2:Math.max(B.min[k]+m,Math.min(B.max[k]-m,q[k]));z.min[k]=c-m;z.max[k]=c+m;}}
@@ -343,11 +346,13 @@ const cajaGrupo=g=>{if(!g.b){g.b=new THREE.Box3();for(const o of g.partes)if(!o.
 function rayarDeco(o,d,max){let mj=max,q=null;for(const s of sectores.values()){const x=s.x-o.x,z=s.z-o.z,l=Math.max(0,x*d.x+z*d.z),h=Math.hypot(d.x,d.z);if(l/(h||1)>max+22||Math.hypot(x-d.x*l/(h*h||1)*1,z-d.z*l/(h*h||1)*1)>23)continue;for(const b of s.decos){if(!b.v||b.baranda)continue;const t=rayoCaja(b,o,d,mj);if(t>0){if(b.esf){const c=b.getCenter(new V()),r=b.getSize(new V()).multiplyScalar(.46),w=o.clone().addScaledVector(d,t).sub(c),k=o.clone().sub(c).divide(r),e=d.clone().divide(r),A=e.dot(e),B=k.dot(e),C=k.dot(k)-1;if(B*B-A*C<0)continue;}mj=t;q=b;}}}return q&&{distance:mj,caja:q};}
 const cajaCopia=C=>{const q=new THREE.Box3();for(const b of C.cj)q.union(b);return q;};
 const alturaDe=(e,s)=>{if(!e.geo.boundingBox)e.geo.computeBoundingBox();return e.geo.boundingBox.max.y*s;};
-function sujetoFoto(o,d){
+// Objetos de la ciudad que caben en el modo Objeto, con su caja: así se pueden elegir aunque el rayo pase por un hueco
+let chicosN=-1,chicos=[];function objetosChicos(){if(chicosN!==OBJ.length){chicosN=OBJ.length;chicos=OBJ.filter(g=>{if(!g.partes.length)return false;const t=cajaGrupo(g).getSize(new V());return Math.max(t.x,t.y,t.z)<=MAXOBJ&&t.y>.3;});}return chicos;}
+function sujetoFoto(o,d,est=false){
   const w=rayar(o,d,60),lim=w?w.distance:60;let mj=null;const cb=new THREE.Box3(),tv=new V();
-  const ve=(p,r,n,D,b)=>{const s=p.clone().sub(o),l=s.dot(d);if(l<.12||l-r>lim+.2)return;const q=Math.sqrt(Math.max(0,s.lengthSq()-l*l)),tol=r+.04+l*(r<.6?.020:.010);if(q>tol)return;const nota=q/tol+l*.006;if(!mj||nota<mj.nota)mj={nota,n,D,p:p.clone(),b:b||null,r};};
-  const obj=(x,n,D,k=.8)=>{cb.setFromObject(x);if(cb.isEmpty())return;const t=cb.getSize(tv),c=cb.getCenter(new V());ve(c,Math.max(.07,Math.max(t.x,t.y,t.z)*.5*k),n,D,cb.clone());};const cerca=p=>{tv.copy(p).sub(o);const l=tv.dot(d);return l>0&&l<62&&tv.lengthSq()-l*l<9;};
-  for(const b of bots)if(b.obj.visible)ve(centroBot(b),.72,'Enemigo',{k:'x',t:b.arma});
+  const ve=(p,r,n,D,b)=>{const s=p.clone().sub(o),l=s.dot(d);if(l<.12||l-r>lim+.2)return;const q=Math.sqrt(Math.max(0,s.lengthSq()-l*l)),tol=r+.04+l*(r<.6?.020:.010);if(q>tol)return;const nota=q/tol+l*.006;if(!mj||nota<mj.nota)mj={nota,n,D,p:p.clone(),b:b||null,r,l,o3:ve.o3};};
+  const obj=(x,n,D,k=.8)=>{cb.setFromObject(x);if(cb.isEmpty())return;const t=cb.getSize(tv),c=cb.getCenter(new V());ve.o3=x;ve(c,Math.max(.07,Math.max(t.x,t.y,t.z)*.5*k),n,D,cb.clone());ve.o3=null;};const cerca=p=>{tv.copy(p).sub(o);const l=tv.dot(d);return l>0&&l<62&&tv.lengthSq()-l*l<9;};
+  if(!est){for(const b of bots)if(b.obj.visible)ve(centroBot(b),.72,'Enemigo',{k:'x',t:b.arma});
   for(const r of Rs)if(r.meta&&!r.meta.mu&&r.ve)ve(r.g.position.clone().setY(r.g.position.y-.45),.65,nombreDe(r.id),{k:'x',t:'jugador',co:'#'+r.mat.uniforms.uCol.value.getHexString()});
   for(const a of armas)if(!a.dueno&&!a.funda&&!a.puesto&&a.obj.visible&&cerca(a.obj.position))obj(a.obj,NARMA[a.tipo]||NUEVO[a.tipo]?.n||(a.tipo==='guante'?'Guantes':'Alas'),{k:'a',t:a.tipo});
   for(const q of municiones)if(q.on&&q.obj.visible&&cerca(q.obj.position))obj(q.m,'Caja de '+FUEGO[q.t].n,{k:'m',t:q.t});
@@ -360,15 +365,23 @@ function sujetoFoto(o,d){
   for(const q of ingenios)if(q.on&&q.ve&&!(q.roto>0)&&cerca(q.obj.position)){const b=cajaIngenio(q),t=b.getSize(new V()),c=b.getCenter(new V());ve(c,q.t==='burbuja'?1.1:Math.min(1.6,Math.max(t.x,t.y,t.z)*.42),q.D.n,{k:'u',t:q.t,par:q.par,co:'#'+q.col.getHexString()},b);}
   for(const e of floras)if(e.geo&&e.malla.visible&&!e.fijo&&e.id!==undefined)for(let i=0;i<e.malla.count;i++){e.malla.getMatrixAt(i,matTmp);tv.setFromMatrixPosition(matTmp).sub(o);const l=tv.dot(d);if(l<0||l>45||tv.lengthSq()-l*l>16)continue;const s=Math.hypot(matTmp.elements[0],matTmp.elements[1],matTmp.elements[2]);if(!e.geo.boundingBox)e.geo.computeBoundingBox();const b=e.geo.boundingBox.clone().applyMatrix4(matTmp),t=b.getSize(new V()),c=b.getCenter(new V());ve(c,Math.min(Math.max(t.x,t.z),t.y)*.5+.05,e.n||'Planta',{k:e.rebota?'r':'e',e:e.id,s:+s.toFixed(2)},b);}
   for(const q of criaturas)if(q.e.malla.visible&&cerca(q.p)){const h=alturaDe(q.e,q.s);ve(q.p.clone().setY(q.p.y+(q.modo==='pasea'?h*.55:0)),Math.max(.3,h*.42),q.e.n||'Criatura',{k:'q',e:q.e.id,s:+q.s.toFixed(2)});}
+  }
   // lo que está delante gana: un objeto pequeño a la vista tiene prioridad sobre la pared del fondo
+  if(mj&&mj.b){const t=mj.b.getSize(tv);if(Math.max(t.x,t.y,t.z)>MAXOBJ)mj=null;}
+  if(!est){ // y entre las cosas de la calle, la que el rayo cruza primero, aunque sea por un hueco
+    const R1=new THREE.Ray(o,d),k=new V();let g0=null,gl=mj?mj.l-.2:60;for(const g of objetosChicos()){const B=cajaGrupo(g);if(g.partes.every(p=>p.ido||p.v===false))continue;if(B.containsPoint(o))continue;const cx=(B.min.x+B.max.x)/2-o.x,cz=(B.min.z+B.max.z)/2-o.z;if(cx*d.x+cz*d.z<-4||cx*cx+cz*cz>3600)continue;const q=R1.intersectBox(B,k);if(!q)continue;const l=q.distanceTo(o);if(l<gl&&l<=lim+.05){gl=l;g0=g;}}
+    const ex=rayarDeco(o,d,Math.min(60,lim+.02)),eg=(ex?ex.caja:w?.caja)?.grupo,el=ex?ex.distance:lim;if(eg&&eg!==g0&&objetosChicos().includes(eg)&&(!mj||el<mj.l+.6)){g0=eg;gl=el;} // si de verdad toca algo, eso es lo que quieres
+    if(g0){const c=cajaGrupo(g0);return {n:g0.n,D:{k:'g',i:g0.i},p:c.getCenter(new V()),b:c,toque:o.clone().addScaledVector(d,gl)};}
+  }
   if(mj){if(!mj.b){mj.b=new THREE.Box3().setFromCenterAndSize(mj.p,new V(mj.r*1.5,mj.r*2.2,mj.r*1.5));}return mj;}
-  const de=rayarDeco(o,d,Math.min(60,lim+.02)),b=de?de.caja:w?.caja;if(!b||b.fijo||b.copia)return b?.copia?{...b.copia.s,p:b.getCenter(new V()),b:cajaCopia(b.copia)}:null;if(b.oculto&&!b.grupo)return null;if(b.max.y<.3&&(!b.grupo||b.max.x-b.min.x>2.4||b.max.z-b.min.z>2.4))return null;
+  const de=rayarDeco(o,d,Math.min(60,lim+.02)),b=de?de.caja:w?.caja;if(!b||b.fijo||b.copia){if(!b?.copia)return null;const c=cajaCopia(b.copia),t=c.getSize(new V());return Math.max(t.x,t.y,t.z)>MAXOBJ&&!est?null:{...b.copia.s,p:b.getCenter(new V()),b:c};}if(b.oculto&&!b.grupo)return null;if(b.max.y<.3&&(!b.grupo||b.max.x-b.min.x>2.4||b.max.z-b.min.z>2.4))return null;
   const dis=de?de.distance:w.distance,toque=o.clone().addScaledVector(d,dis);
   if(b.grupo){const c=cajaGrupo(b.grupo),t=c.getSize(new V()),L=Math.max(t.x,t.y,t.z),entero=()=>({n:b.grupo.n+(L>9?(/^(Grúa|Torre|Pirámide|Antena|Vía|Manzana)/.test(b.grupo.n)?' completa':/^Oficinas/.test(b.grupo.n)?' completas':' completo'):''),D:{k:'g',i:b.grupo.i},p:c.getCenter(new V()),b:c,toque});
-    if(L<=9||Math.min(t.x,t.z)<3.2||dis>Math.max(12,Math.min(36,L*.62)))return entero();
-    const m=w&&w.caja.grupo===b.grupo&&!w.caja.oculto?w.caja:b.v===undefined?b:b.grupo.partes.filter(q=>q.v===undefined&&!q.fuera&&!q.oculto&&q.distanceToPoint(toque)<1.6).sort((x,y)=>x.distanceToPoint(toque)-y.distanceToPoint(toque))[0];if(!m)return entero();
-    const {z,D}=zonaPared(b.grupo,m,w&&w.caja===m?w.point:toque,d);return {n:(D.e==='y'?'Techo de ':'Pared de ')+b.grupo.n,D,p:z.getCenter(new V()),b:z,toque};}
-  const or=b.orig||cuna(b),c=new V(...or.c),t=new V(...or.s);if(Math.max(t.x,t.y,t.z)>6.5&&b.v===undefined&&w){const {z,D}=zonaPared(null,b,w.point,d);return {n:D.e==='y'?'Superficie':'Pared',D,p:z.getCenter(new V()),b:z,toque};}return {n:b.ventanas?'Fachada':'Bloque',D:{k:'c',c:or.c,s:or.s,co:b.color,t:b.tipo,v:b.ventanas||0,r:b.red||null},p:c,b:new THREE.Box3().setFromCenterAndSize(c,t),toque:w?.point};
+    if(est||L<=MAXOBJ)return entero();if(dis>4)return null;
+    if(Math.min(t.x,t.z)<3.2||dis>Math.max(12,Math.min(36,L*.62)))return entero();
+    const m=w&&w.caja.grupo===b.grupo&&!w.caja.oculto?w.caja:b.v===undefined?b:b.grupo.partes.filter(q=>q.v===undefined&&!q.fuera&&!q.oculto&&q.distanceToPoint(toque)<1.6).sort((x,y)=>x.distanceToPoint(toque)-y.distanceToPoint(toque))[0];if(!m)return null;
+    const {z,D}=zonaPared(b.grupo,m,w&&w.caja===m?w.point:toque,d,3);return {n:(D.e==='y'?'Techo de ':'Pared de ')+b.grupo.n,D,p:z.getCenter(new V()),b:z,toque};}
+  const or=b.orig||cuna(b),c=new V(...or.c),t=new V(...or.s);if(Math.max(t.x,t.y,t.z)>MAXOBJ){if(!w||b.v!==undefined||!est&&dis>4)return null;const {z,D}=zonaPared(null,b,w.point,d,est?0:3);return {n:D.e==='y'?'Superficie':'Pared',D,p:z.getCenter(new V()),b:z,toque};}return {n:b.ventanas?'Fachada':'Bloque',D:{k:'c',c:or.c,s:or.s,co:b.color,t:b.tipo,v:b.ventanas||0,r:b.red||null},p:c,b:new THREE.Box3().setFromCenterAndSize(c,t),toque:w?.point};
 }
 const matMini=(k,M,F,s,Ro)=>new THREE.ShaderMaterial({uniforms:{...U,uMini:M,uFan:F,uEs:{value:s},uRo:Ro},defines:{...DEFS,MINI:1,...(k===2?{HOJAS:1}:curva(k)?{RED:1}:{}),...(k===4?{BARANDA:1}:{})},vertexShader:VCIUDAD,fragmentShader:FCIUDAD,side:k===2||k===4?THREE.DoubleSide:THREE.FrontSide});
 // ---------- Maqueta: las piezas originales de la ciudad, dibujadas en otro sitio y a otra escala ----------
@@ -446,6 +459,17 @@ function cruzaAlgo(c,q,T){
 const matHolo=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'varying vec3 n,v;void main(){vec3 N=normalize(n),W=normalize(v);float f=pow(1.-abs(dot(N,W)),2.),l=.45+.4*abs(N.y)+.15*abs(N.x);gl_FragColor=vec4(vec3(.25,1.,.85)*(l*.7+f*.7),.42+f*.4);}'});
 function holo(f){f.obj.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.material.isShaderMaterial||o.isMesh&&!o.isInstancedMesh&&o.material!==matHolo&&!o.material.transparent)o.material=matHolo;});}
 const visor={g:null,t:0,s:null,copia:null};
+// ---------- Resalte: se ilumina la forma exacta que se va a copiar, en su sitio ----------
+const RS={k:'',f:null,o:null,t:0,s:null};
+function quitarResalte(){if(RS.f)RS.f.quitar();if(RS.o)scene.remove(RS.o);RS.f=RS.o=null;}
+function resaltar(s){const D=s&&s.D,k=!D?'':D.k==='g'?'g'+D.i:D.k==='w'?'w'+D.i+D.z.join():s.o3?s.o3.uuid:'';RS.s=s;if(k===RS.k)return;RS.k=k;quitarResalte();RS.t=k?.12:0;}
+function pasoResalte(dt){
+  if(RS.t>0&&(RS.t-=dt)<=0&&RS.s){const s=RS.s,D=s.D; // espera un instante: no arma nada mientras barres la calle con la mano
+    if(s.o3){const g=RS.o=new THREE.Group();s.o3.updateWorldMatrix(true,true);s.o3.traverse(q=>{if(!q.isMesh||q.isInstancedMesh||!q.visible||q.material?.transparent||q.material?.isSpriteMaterial)return;const w=new THREE.Mesh(q.geometry,matHolo);w.matrixAutoUpdate=false;w.userData.de=q;g.add(w);});scene.add(g);}
+    else if(D.k==='g'||D.k==='w'){const t=s.b.getSize(new V());if(Math.max(t.x,t.y,t.z)<=MAXOBJ+.5){const f=RS.f=hacerFigura(D);holo(f);f.F.value=.55;scene.add(f.obj);f.mover(f.c0.clone().setY(f.c0.y-f.T.y*.006),1.012);}}}
+  if(RS.o)for(const w of RS.o.children){w.matrix.copy(w.userData.de.matrixWorld).multiply(_mR);w.matrixWorldNeedsUpdate=true;w.visible=w.userData.de.visible;}
+}
+const _mR=new THREE.Matrix4().makeScale(1.03,1.03,1.03);
 function pasoCamara(m,a,dt){
   if(!visor.g){const g=visor.g=new THREE.Group();visor.marco=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0x7dffe0,transparent:true,opacity:.95,fog:false}));visor.marco.renderOrder=11;
     visor.esq=new THREE.Group();const mE=new THREE.MeshBasicMaterial({color:0x7dffe0,depthTest:false,transparent:true,fog:false});for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]])for(const v of [0,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(v?.035:.26,v?.26:.035,.012),mE);h.renderOrder=11;h.position.set(x*(v?1:.87),y*(v?.87:1),0);visor.esq.add(h);}
@@ -454,11 +478,12 @@ function pasoCamara(m,a,dt){
   if(a.foto){const f=posarCopia(m,a,dt),g=f.fig;visor.t2.visible=visor.esq.visible=visor.aro.visible=false;visor.marco.visible=true;visor.marco.position.copy(f.c);visor.marco.quaternion.copy(f.q);visor.marco.scale.copy(g.T).addScalar(.02);visor.marco.material.color.set(f.g0?'#ffe27a':f.pega?'#8dffb0':'#7dffe0');if(!g.obj.parent)scene.add(g.obj);g.obj.visible=true;g.F.value=.30;g.mover(f.p,1,f.q);
     if(!f.holo){f.holo=true;if(!g.P||f.D.k==='g'&&OBJ[f.D.i]?.au)holo(g);}
     // si taparía más de un cuarto de la vista quedan solo los bordes; si atraviesa algo, avisa en ámbar
-    if((f.rv=(f.rv||0)-dt)<0){f.rv=.09;const v=tapaVista(f.c,f.q,g.T);f.tapa=v>(f.tapa?.19:.25);const x=cruzaAlgo(f.c,f.q,g.T);if(x&&!f.cruza)roce(m,.25,40);f.cruza=x;}
+    {const v=tapaVista(f.c,f.q,g.T);f.tapa=v>(f.tapa?.16:.22);}
+    if((f.rv=(f.rv||0)-dt)<0){f.rv=.09;const x=cruzaAlgo(f.c,f.q,g.T);if(x&&!f.cruza)roce(m,.25,40);f.cruza=x;}
     if(f.tapa)g.obj.visible=false;if(f.cruza){visor.marco.material.color.set('#ff9a2e');if(visor.n!=='!'){visor.n='!';visor.t2.material.map=texturaTexto('Se cruza con otra cosa','#ffb45a');visor.t2.material.needsUpdate=true;}
       const c=cabeza(),u=f.c.clone().sub(c),l=Math.min(3.2,u.length());visor.t2.visible=true;visor.t2.position.copy(c).addScaledVector(u.normalize(),l).add(new V(0,l*.16,0));visor.t2.scale.set(l*.36,l*.0675,1);esquivaMarcador(visor.t2);}
-    if(m.lado==='right'&&boton(m,3)&&!m.tiraF){soltarFoto(a);son('suelta');avisar('Foto descartada');}m.tiraF=boton(m,3);return;}visor.marco.quaternion.identity();
-  visor.aro.visible=false;if(visor.t<0){visor.t=.07;visor.s=sujetoFoto(o,d);}const s=visor.s;visor.marco.visible=visor.t2.visible=visor.esq.visible=!!s;if(!s)return;
+    if(m.lado==='right'&&boton(m,3)&&!m.tiraF){soltarFoto(a);son('suelta');avisar('Foto descartada');}m.tiraF=boton(m,3);resaltar(null);return;}visor.marco.quaternion.identity();
+  visor.aro.visible=false;if(visor.t<0){visor.t=.07;visor.s=sujetoFoto(o,d,a.est);resaltar(visor.s);}const s=visor.s;pasoResalte(dt);visor.marco.visible=visor.t2.visible=visor.esq.visible=!!s;if(!s)return;
   const t=s.b.getSize(new V()),c=s.b.getCenter(new V()),ce=s.toque&&Math.max(t.x,t.y,t.z)>6?s.toque:c,ds=ce.distanceTo(cabeza()),k=Math.max(.05,Math.min(Math.max(t.x,t.y,t.z)*.6,ds*.30));visor.marco.position.copy(c);visor.marco.scale.set(t.x+.05,t.y+.05,t.z+.05);visor.marco.visible=Math.max(t.x,t.y,t.z)<30;
   visor.esq.position.lerp(ce,visor.esq.position.distanceTo(ce)>5?1:Math.min(1,dt*24));visor.esq.scale.setScalar(Math.max(ds*.045,Math.min(k,ds*.16)));visor.esq.lookAt(cabeza());
   if(visor.n!==s.n){visor.n=s.n;visor.t2.material.map=texturaTexto(s.n,'#7dffe0');}const q=visor.esq.scale.x;visor.t2.position.copy(visor.esq.position).add(new V(0,q*1.22,0));visor.t2.scale.set(ds*.30,ds*.056,1);esquivaMarcador(visor.t2);
@@ -486,7 +511,7 @@ function crearCopia(D,p,an,mia,eq,q0,de0){
   const Q=(q0||new THREE.Quaternion().setFromAxisAngle(ARRIBA,an)).clone();if(PLOMO.has(D.k))Q.setFromAxisAngle(ARRIBA,an);
   p=p.clone();sello('luz',p.clone().setY(p.y+.12),ARRIBA,1.2,.7,'#7dffe0');fogonazo(p.clone().setY(p.y+.8),'#d8fff6',4,9,.3);for(let i=0;i<12;i++)fx({tp:11,p:p.clone().add(new V((Math.random()-.5)*1.6,Math.random()*1.8,(Math.random()-.5)*1.6)),c:i%2?'#7dffe0':'#ffffff',s:.12,vida:.45,vel:new V(0,2.4,0)});son('revela',p);
   const alto=y=>new V(0,y,0).applyQuaternion(Q).add(p);
-  if(D.k==='x')return crearSenuelo(p,an,D,mia,eq,1);
+  if(D.k==='x'){const o=crearSenuelo(p,an,D,mia,eq,1);anotarCopia({ok:()=>o.t>0&&senuelos.includes(o.sen),quita(){o.t=Math.min(o.t,.01);},o},D,p,an,Q,eq,duen,mia);return o;}
   if(D.k==='a'){if(!mia)return;const a=crearArma(D.t,0,-60,0);a.extra=true;a.trae=0;if(D.t==='camara')a.cargas=1;armas.push(a);a.quieto=false;{const f=figura(D);f.mover(p,1,Q);a.obj.position.copy(f.obj.position);a.obj.quaternion.copy(Q);f.quitar();}a.flota=!D.cae;a.vel.fromArray(D.v0||[0,0,0]);if(D.cae)a.sim=.001;return a;}
   if(D.k==='m'){const c=crearMunicion(D.t,alto(.2),true);if(D.cae)c.vy=0;return;}
   if(D.k==='f'){if(mia){const c=frutaExtra(alto(.11));if(D.cae)c.vuela=new V().fromArray(D.v0||[0,0,0]);}return;}
@@ -523,8 +548,8 @@ function deshacerCosa(b){b.fin=true;const i=cosas.indexOf(b);if(i>=0)cosas.splic
 function crearSenuelo(p,an,clase,mia,eq,esc=1){
   const C=cuerpoDe(clase),g=new THREE.Group();g.add(C.torso);C.cab.position.y=C.hy||1.64;g.add(C.cab);const ps=[-1,1].map(l=>{const q=C.pierna();q.position.set(.12*l,.7,0);g.add(fundir(q));return q;});for(const l of [-1,1]){const q=C.brazo(l);q.position.set((C.bx||.3)*l,C.by||1.33,0);if(l>0)q.rotation.x=-1.5;g.add(fundir(q));}fundir(C.torso);fundir(C.cab);g.position.copy(p);g.rotation.y=an;g.scale.setScalar(esc);scene.add(g);
   const s={p:p.clone().setY(p.y+1.2),eq,golpe(){if(o.t>.2)o.t=.05;}},v=new V(Math.sin(an),0,Math.cos(an));senuelos.push(s);let vy=0;
-  const o={t:8,sen:s,paso(t,dt){ps[0].rotation.x=Math.sin(t*9)*.6;ps[1].rotation.x=-Math.sin(t*9)*.6;g.position.addScaledVector(v,2.6*dt);vy-=12*dt;g.position.y+=vy*dt;const q=g.position.clone();q.y+=.45;const n=chocar(q,.42);if(n){g.position.set(q.x,q.y-.45,q.z);if(n.y>.5)vy=0;else v.applyAxisAngle(ARRIBA,1.3);}g.rotation.y=Math.atan2(v.x,v.z);s.p.copy(g.position).setY(g.position.y+1.2);if(Math.random()<.12)fx({tp:14,p:s.p.clone().add(alAzar(.5)),c:'#7dffe0',s:.12,vida:.3});},
-    fin(){senuelos.splice(senuelos.indexOf(s),1);scene.remove(g);confeti(s.p,34);onda(s.p,'#7dffe0',3);son('burbuja_pop',s.p);if(mia){golpeBase(s.p,3,22,new Set(),false,0);empujarBots(s.p,3.2,8);}}};objHab.push(o);
+  const o={t:8,sen:s,paso(t,dt){ps[0].rotation.x=Math.sin(t*9)*.6;ps[1].rotation.x=-Math.sin(t*9)*.6;g.position.addScaledVector(v,2.6*dt);vy-=12*dt;g.position.y+=vy*dt;const q=g.position.clone();q.y+=.45;const n=chocar(q,.42);if(n){g.position.set(q.x,q.y-.45,q.z);if(n.y>.5)vy=0;else v.applyAxisAngle(ARRIBA,1.3);}g.rotation.y=Math.atan2(v.x,v.z);s.p.copy(g.position).setY(g.position.y+1.2);p.copy(g.position);if(Math.random()<.12)fx({tp:14,p:s.p.clone().add(alAzar(.5)),c:'#7dffe0',s:.12,vida:.3});},
+    fin(){senuelos.splice(senuelos.indexOf(s),1);scene.remove(g);confeti(s.p,34);onda(s.p,'#7dffe0',3);son('burbuja_pop',s.p);if(mia){golpeBase(s.p,3,22,new Set(),false,0);empujarBots(s.p,3.2,8);}}};objHab.push(o);return o;
 }
 // Árbol completo, igual a los de la ciudad, que se retira solo
 function arbolTemporal(p,dur=24){

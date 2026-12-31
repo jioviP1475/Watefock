@@ -238,7 +238,7 @@ function controles(){
         else if(!m.arma&&g)tomar(m,g);
       }
     }
-    entradaHab(m,x&&!enUso,agarre,p);m.agarreAntes=agarre;m.xAntes=x;
+    const camX=m.arma?.tipo==='camara'&&!enUso&&![-1,1].some(l=>p.distanceTo(cadera(l))<.3);if(camX&&x&&!m.xAntes&&!agarre)modoCamara(m,m.arma);entradaHab(m,x&&!enUso&&!camX,agarre,p);m.agarreAntes=agarre;m.xAntes=x;
     if(!gatillo)m.guiando=null;
     if(rueda.m===m||m.habOn)gatillo=false;const gi=gatillo;if(m.ing){m.ing.D.gatillo?.(m.ing,m,gatillo&&!m.antes);gatillo=false;}
     if(m.disco)usarDisco(m,gatillo,agarre);
