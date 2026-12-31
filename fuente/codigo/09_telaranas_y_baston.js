@@ -165,7 +165,7 @@ function fuerzasRed(dt){
   if(enSuelo<=0&&vel.y<2&&redes.some(m=>m.red.y>c.y+1.2)){
     const radial=new V();redes.forEach(m=>radial.add(m.red.clone().sub(c).normalize()));radial.normalize();
     const d=r>2?plano:new V(0,0,-1).applyAxisAngle(ARRIBA,giroCuerpo()),t=d.clone().addScaledVector(radial,-d.dot(radial)),rap=vel.length();
-    if(t.lengthSq()>.05&&rap<[17,18,20][conf.asist])vel.addScaledVector(t.normalize(),(rap<8?6.5:3.4)*(1-parRed.w)*dt);
+    if(t.lengthSq()>.05&&rap<[17,18,20][conf.asist])vel.addScaledVector(t.normalize(),(rap<8?6.5:3.4)*(1-parRed.w)*(redes.every(m=>m.liana)?.1:1)*dt);
   }
 }
 // La cuerda solo impide alejarte del ancla: nunca frena ni empuja. Lo que ibas a perder hacia afuera sigue por el arco

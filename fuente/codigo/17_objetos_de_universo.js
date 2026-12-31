@@ -63,6 +63,7 @@ function pasoIngenios(dt){
   for(const m of manos)if(m.ing&&(!m.pad||!boton(m,1)||muerto>0||!m.ing.on))soltarIngenio(m);
   for(const m of manos)if(m.roca){m.roca.position.copy(posMano(m)).addScaledVector(apunta(m),.09);m.roca.rotation.y+=dt;luz(m.roca.position,'#ff7a22',1.4,4);}
   enBurb=null;for(const q of ingenios){if(!q.on)continue;q.cd=Math.max(0,q.cd-dt);if(q.ap<1){q.ap=Math.min(1,q.ap+dt*2);const k=q.ap-1,s=1+2.7*k*k*k+1.7*k*k;basar(q,Math.max(.001,s));}if(q.ve||q.rm||q.roto>0||manos.some(m=>m.ing===q))q.D.paso?.(q,dt,c);}
+  if(LIA.o.visible&&(LIA.t-=dt)<0)LIA.o.visible=false;
   dibujarIngenios();
 }
 function dibujarIngenios(){
@@ -328,16 +329,27 @@ definir('liana',{copiaY:6.1,n:'Liana columpio',w:6,c:'#8dffb4',ayuda:'agárrala 
   partes:(()=>{const co=FI('#5a452e',0,.95,0,14),mu=FI('#4f6b2c',0,.95,0,10),ho=FI('#5b8f34',0,.9,0,10),h2=FI('#7fb84a',0,.9,.05,10),lu=FI('#a8ffd0',0,.5,1.3);
     return {rama:[seccion(tuboF([[-.5,-.03,0],[-.25,.03,.012],[0,.045,0],[.25,.03,-.012],[.5,-.03,0]],.036,.030,9,18),co),...Array.from({length:26},(_,i)=>{const x=(i/25-.5)*.96;return seccion(geoHojita,i%3?ho:h2,x,.045-x*x*.28+.035*Math.sin(i*3),.03*Math.cos(i*5),[.020,.042,.020],[1+Math.sin(i),i*2.4,Math.cos(i*3)]);}),...Array.from({length:7},(_,i)=>{const x=(i/6-.5)*.86;return seccion(geoPiedra(0,i),mu,x,.07-x*x*.28,0,[.045,.016,.036]);})],
       cuerda:[seccion(tuboF([[0,0,0],[.03,-.2,.02],[-.02,-.45,-.02],[.02,-.72,.01],[0,-1,0]],.052,.040,8,26).scale(1,1,1),FI('#6a5a34',0,.95,0,14)),...Array.from({length:30},(_,i)=>seccion(geoHojita,i%3?ho:h2,Math.sin(i*2.1)*.09,-.03-i*.031,Math.cos(i*1.7)*.09,[.17,.030,.17],[.7+Math.sin(i),i*2.4,Math.cos(i*3)*.6])),...Array.from({length:7},(_,i)=>seccion(new THREE.SphereGeometry(.055,10,7),lu,Math.sin(i*2)*.11,-.18-i*.125,Math.cos(i*2)*.11,[1,.15,1])),seccion(new THREE.SphereGeometry(.12,12,9),FI('#7a6840',0,.95,0,14),0,-.985,0,[1,.13,1]),seccion(new THREE.TorusGeometry(.13,.02,6,18),lu,0,-.972,0,[1,1,.14],[Math.PI/2,0,0])]};})(),
-  sitios(){const L=[];for(let i=-3;i<4;i++)for(let j=-3;j<3;j++)for(const v of [0,1])for(const u of [11,19]){for(const y of [12.6,11,14.4]){const p=v?new V(j*30+u,y,i*30):new V(i*30,y,j*30+u),d=v?new V(0,0,1):new V(1,0,0),a=rayar(p,d,8.5),b=rayar(p,d.clone().negate(),8.5);if(!a||!b||a.distance<3||b.distance<3||!huecoI(p.clone().setY(y-3.6),1.5)||!huecoI(p.clone().setY(y-6.4),1.4))continue;const o=p.clone().addScaledVector(d,(a.distance-b.distance)/2);p.la=a.distance+b.distance;p.an=v?Math.PI/2:0;p.o=o;L.push(p);break;}}return esparcir(L,16,15).map(p=>[p,p.an,{la:p.la,ce:p.o}]);},
-  nace(q){q.L=7.4;q.dirV=new V(0,-1,0);q.vb=new V();q.la=q.la||4;q.ce=q.ce||q.p;},
+  // En cadena, cada 10 m a lo largo de una calle: se pasa de una a otra
+  sitios(){const F=[];for(const v of [0,1])for(let i=-3;i<4;i++){let R=[];const corta=()=>{for(let a=0;a+4<=R.length;a+=6)F.push(R.slice(a,a+6));R=[];};
+      for(let t=-90;t<=80;t+=10){let ok=null;for(const y of [12.6,11,14.2,9.8]){const p=v?new V(t,y,i*30):new V(i*30,y,t),cruce=((t%30)+30)%30===0;for(const d of cruce?[new V(.7071,0,.7071),new V(.7071,0,-.7071)]:[v?new V(0,0,1):new V(1,0,0)]){const M=cruce?15:9,a=rayar(p,d,M),b=rayar(p,d.clone().negate(),M);if(!a||!b||a.distance<3||b.distance<3||![3.4,6.2,8.6].every(q=>y-q<2||huecoI(p.clone().setY(y-q),1.3))||!huecoI(p.clone().setY(2.1),.85)||(rayar(p,new V(0,-1,0),20)?.point.y??9)>.35)continue;p.eje=v?new V(1,0,0):new V(0,0,1);p.la=a.distance+b.distance;p.an=Math.atan2(-d.z,d.x);p.o=p.clone().addScaledVector(d,(a.distance-b.distance)/2);ok=p;break;}if(ok)break;}
+        if(ok)R.push(ok);else corta();}corta();}
+    const C=F.filter(L=>L.length>=4).map(L=>({L,c:L.reduce((a,p)=>a.add(p),new V()).divideScalar(L.length)})),E=esparcir(C.map(o=>o.c),4,24);return C.filter(o=>E.includes(o.c)).flatMap(o=>o.L).slice(0,26).map(p=>[p,p.an,{la:p.la,ce:p.o,eje:p.eje}]);},
+  nace(q){const w=rayar(q.p.clone().setY(q.p.y-.3),new V(0,-1,0),40);q.piso=w?w.point.y:0;q.L=Math.max(2,(q.p.y-q.piso-1.9)/q.e);q.dirV=new V(0,-1,0);q.vb=new V();q.la=q.la||4;q.ce=q.ce||q.p;},
   punta:q=>q.p.clone().addScaledVector(q.dirV,q.L*q.e),
-  paso(q,dt){const m=manos.find(o=>o.ing===q),me=new V(Math.sin(uT.value*.8+q.f)*.10,-1,Math.cos(uT.value*.63+q.f)*.08);let s=1;
-    if(m){const d=posMano(m).sub(q.p),l=d.length();me.copy(d).divideScalar(l);s=Math.max(1,l/(q.L*q.e*.86));q.dirV.copy(me);if(!m.red){soltarIngenio(m);}}else{me.normalize();q.vb.addScaledVector(me.sub(q.dirV),dt*9).multiplyScalar(Math.exp(-dt*.9));q.dirV.addScaledVector(q.vb,dt).normalize();}
+  paso(q,dt){const m=manos.find(o=>o.ing===q),me=new V(Math.sin(uT.value*.8+q.f)*.03,-1,Math.cos(uT.value*.63+q.f)*.025);let s=1;
+    if(m){const d=posMano(m).sub(q.p),l=d.length();me.copy(d).divideScalar(l);s=Math.max(1,l/(q.L*q.e*.86));q.dirV.copy(me);if(!m.red){soltarIngenio(m);}
+      else{const g=Math.max(1.6,q.p.y-q.piso-3.2);if(m.largo>g)m.largo=Math.max(g,m.largo-dt*2.4);else if(m.largo<g*.7&&vel.lengthSq()>49)m.largo=Math.min(g*.7,m.largo+dt*5); /* con mucha velocidad la mano resbala hacia abajo: el arco es amplio y no das la vuelta */ // te recoge un poco para no arrastrar los pies
+        if(m.hv){const b=_pI.copy(m.hv).multiplyScalar(-1).setY(0),h=Math.hypot(vel.x,vel.z);if(b.lengthSq()>.25){if(h>.5){const k=(b.x*vel.x+b.z*vel.z)/h;if(k>0&&h<13){const f=1+Math.min(2.2,k)*3.4*dt/h;vel.x*=f;vel.z*=f;}}else vel.addScaledVector(b,dt*3);}}
+        if(q.eje){const l=vel.x*q.eje.z-vel.z*q.eje.x,k=l*(1-Math.exp(-dt*1.6));vel.x-=q.eje.z*k;vel.z+=q.eje.x*k;}}} /* a lo largo de la calle: no acabas dando vueltas y llegas a la siguiente; el balanceo crece si mueves el cuerpo a favor */else{me.normalize();q.vb.addScaledVector(me.sub(q.dirV),dt*10).multiplyScalar(Math.exp(-dt*2.2));q.dirV.addScaledVector(q.vb,dt).normalize();}
     q.obj.position.copy(this.punta(q));_qI.setFromUnitVectors(new V(0,-1,0),q.dirV);q.m.cuerda.compose(q.p,_qI,_sI.set(q.e,q.L*q.e*s*q.ap||.001,q.e));q.m.rama.compose(q.ce,_qI.setFromAxisAngle(YY,q.an),_sI.set(q.la*(q.ap||.001),7*q.e*q.ap||.001,7*q.e*q.ap||.001));
+    if(!m&&q.p.distanceToSquared(cabeza())<400)for(const o of manos){if(!o.pad||o.arma||o.poder||o.red||o.ing||o.disco)continue;const l=this.asa(q,posMano(o));if(l<.52){const z=THREE.MathUtils.clamp(posMano(o).sub(q.p).dot(q.dirV),q.L*q.e*.35,q.L*q.e);LIA.ver(q.p.clone().addScaledVector(q.dirV,z));if(o.lia!==q){o.lia=q;roce(o,.22,30);}}else if(o.lia===q)o.lia=null;}
     if(!m&&Math.random()<.04)fx({tp:0,p:q.obj.position.clone().add(alAzar(.4)),c:'#c8ffd8',s:.06,vida:.9});},
-  asa(q,p){const l=THREE.MathUtils.clamp(p.clone().sub(q.p).dot(q.dirV),q.L*q.e*.35,q.L*q.e);return p.distanceTo(q.p.clone().addScaledVector(q.dirV,l));},
+  asa(q,p){const l=THREE.MathUtils.clamp(p.clone().sub(q.p).dot(q.dirV),q.L*q.e*.35,q.L*q.e);return Math.max(0,p.distanceTo(q.p.clone().addScaledVector(q.dirV,l))-.38);}, // se agarra a 0,9 m
   toma(q,m){soltarRed(m);m.red=q.p.clone();m.redT=relojJuego;m.liana=q;m.largo0=0;m.jal=m.recoge=0;m.tiron=false;m.gir=1;igualarRedes();manos.forEach(o=>o.ancla=null);if(enSuelo>0){enSuelo=0;vel.y=Math.max(vel.y,2.4);m.largo=Math.max(1.6,m.largo-.25);}son('liana',q.obj.position);pulso(m,.5,60);},
-  suelta(q,m){if(m.liana!==q)return;m.liana=null;const h=vel.length();soltarRed(m);if(h>4)vel.multiplyScalar(Math.min(1.22,1+2.6/h));vel.y+=1.6;q.vb.copy(vel).multiplyScalar(.10);son('red_suelta');}});
+  suelta(q,m){if(m.liana!==q)return;m.liana=null;const h=vel.length();soltarRed(m);const e=THREE.MathUtils.clamp((13-h)/4,0,1);if(h>4)vel.multiplyScalar(1+Math.min(.25,2.8/h)*e);vel.y+=2.2*e;q.vb.copy(vel).multiplyScalar(.10);son('red_suelta');}});
+
+// Resalte del punto de agarre
+const LIA=(()=>{const o=new THREE.Mesh(new THREE.SphereGeometry(.17,16,10),auraDe('#8dffb4',1.1));o.visible=false;scene.add(o);return {o,t:0,ver(p){o.position.copy(p);o.visible=true;this.t=.12;}};})();
 
 // ===== PLANETA ZYRK: burbujas sin gravedad y vainas que estallan =====
 const RBU=5.4;
