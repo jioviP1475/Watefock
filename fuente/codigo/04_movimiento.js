@@ -147,7 +147,7 @@ function orilla(dt){const c=cabeza();let cerca=false;for(const e of ['x','z']){c
 // ---------- Control en el aire: géiser, resorte, hongo y plataforma ----------
 // Estira una mano o las dos hacia donde quieres ir. Con los brazos abiertos planeas; inclínalos y giras. Dura mientras te empujan y 2,5 s más
 const VUELO={v:12,baja:4,t:2.5};let dirigeT=0,dirigeA=0;
-function dirigir(t=VUELO.t){if(dirigeT<=0&&!usados.has('vuelo')){usados.add('vuelo');avisar('Estira las manos hacia donde quieres ir\nBrazos abiertos: planear');}dirigeT=Math.max(dirigeT,t);dirigeA=.25;}
+function dirigir(t=VUELO.t){if(dirigeT<=0&&!usados.has('vuelo')){usados.add('vuelo');avisar('Estira las manos hacia donde quieres ir\nBrazos abiertos: planear');}dirigeT=Math.max(dirigeT,t);dirigeA=.25;amort.t=0;} // un impulso del mapa no se frena como si fuera un aterrizaje
 const _wV=new V(),_hV=new V();
 function gestoVuelo(){ // hacia dónde piden ir las manos (0 a 1) y si los brazos están abiertos
   _wV.set(0,0,0);const L=[];for(const m of manos)if(m.pad){const v=m.grip.position.clone().sub(camera.position);L.push(v);const h=_hV.copy(v).setY(0).applyQuaternion(rig.quaternion),l=h.length();if(l>.3)_wV.addScaledVector(h,THREE.MathUtils.smoothstep(l,.32,.58)/l);}
