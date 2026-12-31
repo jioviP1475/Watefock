@@ -223,16 +223,14 @@ sinApoyo(cajas.filter(b=>!b.fijo),b=>b.min.y<.42).forEach(b=>b.flota=true);
   }
   for(const l of [decos,...[...sectores.values()].map(s=>s.decos)])for(let i=l.length-1;i>=0;i--)if(mal.has(l[i])){l[i].fuera=true;l.splice(i,1);}
 }
-sectores.forEach(pintarSector);grupos.forEach(pintarGrupo);
+sectores.forEach(pintarSector);
 // Horizonte: torres lejanas que solo se ven. Dan profundidad y cambian de universo con todo lo demás
 const lejania=(()=>{
   const L=[];let s=991;const r=()=>(s=(s*16807)%2147483647)/2147483647,C=[...VIDRI.map(c=>[c,9,2]),...CONCR.slice(0,3).map(c=>[c,12,3]),...PIEDR.slice(0,2).map(c=>[c,10,5]),['#8a5a44',0,1]];
   for(let i=0;i<170;i++){const a=r()*6.2832,R=182+Math.pow(r(),.75)*210,q=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),x=Math.cos(a)*R/Math.pow(q,.45),z=Math.sin(a)*R/Math.pow(q,.45);if(Math.abs(x)<166&&Math.abs(z)<166)continue;const w=13+r()*16,d=13+r()*16,h=24+Math.pow(r(),1.6)*135,c=C[Math.floor(r()*C.length)],k=r(),rr=k<.3?Math.min(w,d)/2:k<.55?3+r()*3:0,ch=k>.42&&k<.55;L.push([x,0,z,w,h,d,rr,ch,c]);
     if(r()<.55){const e=.5+r()*.25,h2=h*(.15+r()*.3);L.push([x,h,z,w*e,h2,d*e,rr*e,ch,c]);if(r()<.5)L.push([x,h+h2,z,1,12+r()*16,1,0,false,['#7b8390',13,0]]);}}
-  const n=L.length+1,geo=geoPrisma.clone(),bajo=geo.setIndex(geoPrisma.medio),at=k=>new THREE.InstancedBufferAttribute(new Float32Array(n*k),k);for(const [k,q] of [['aTipo',4],['aCen',3],['aTam',3],['aRad',2]])geo.setAttribute(k,at(q));
-  const m=new THREE.InstancedMesh(geo,matCurvo,n),A=geo.attributes;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);
-  const pon=(i,x,y,z,w,h,d,rr,ch,[c,t,v])=>{m.setMatrixAt(i,matTmp.compose(posTmp.set(x,y+h/2,z),quatNulo,tamTmp.set(w,h,d)));m.setColorAt(i,colorTmp.set(c));A.aCen.setXYZ(i,x,y+h/2,z);A.aTam.setXYZ(i,w,h,d);A.aTipo.setXYZW(i,t,v,1,r());A.aRad.setXY(i,rr,15+(ch?16:0));};
-  L.forEach((q,i)=>pon(i,...q));pon(n-1,0,-1.03,0,1100,1,1100,0,false,['#343944',2,0]);m.frustumCulled=false;scene.add(m);return m;})();
+  const F=new Ficha(),pon=(x,y,z,w,h,d,rr,ch,[c,t,v])=>{const b=hacerCaja(x,y+h/2,z,w,h,d);b.color=c;b.red={r:rr,m:15,ch};F.pon(b,t,v,1,b.min.y,b.max.y);F.a[(F.n-1)*RG+12]=r();};
+  L.forEach(q=>pon(...q));pon(0,-1.03,0,1100,1,1100,0,false,['#343944',2,0]);return F;})();
 const BASEC=cajas.length; // cajas de la ciudad entera
 // Puntos libres sobre las calles para repartir objetos
 const puntosCalle=[];

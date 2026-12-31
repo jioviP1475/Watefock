@@ -1,0 +1,16 @@
+// Se añade al final de cada versión del comparador. No forma parte del juego.
+{const M={v:window.VERSION_MEDIDA||'?',on:false,i:-1,t:0,n:0,l:0,D:[],R:[],fin:false},PTS=[['Calle',0,0,4,0],['Ladrillo',9,0,-26,-.45],['Plaza',-15,0,6,.2],['Azotea',0,32,10,-.3]],SEG=8,CAL0=2;
+const leer=()=>{try{return JSON.parse(localStorage.getItem('medidas25')||'{}');}catch(e){return {};}},guardar=()=>{const m=leer();m[M.v]=M.R;try{localStorage.setItem('medidas25',JSON.stringify(m));}catch(e){}};
+const c=document.createElement('canvas');c.width=1024;c.height=640;const tx=new THREE.CanvasTexture(c),pl=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshBasicMaterial({map:tx,fog:false,depthTest:false,transparent:true}));pl.renderOrder=99;pl.visible=false;pl.frustumCulled=false;scene.add(pl);
+function tabla(tit){const g=c.getContext('2d');g.fillStyle='#14171d';g.fillRect(0,0,1024,640);g.fillStyle='#ffb547';g.font='bold 46px sans-serif';g.fillText(tit,36,64);g.fillStyle='#f2eee6';g.font='30px sans-serif';PTS.forEach((p,i)=>g.fillText(p[0],400+i*155,120));let y=170;for(const [k,r] of Object.entries(leer())){g.fillStyle=k===M.v?'#ffb547':'#f2eee6';g.fillText(k,36,y);r.forEach((q,i)=>g.fillText(q[0]+' ('+q[1]+')',400+i*155,y));y+=52;}g.fillStyle='#aeb6c2';g.font='26px sans-serif';g.fillText('Cuadros por segundo (y los del peor 5 %). Sal de VR y elige otra versión.',36,612);tx.needsUpdate=true;}
+const poner=p=>{const v=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())),y=Math.atan2(-v.x,-v.z);if(M.gira){M.gira=false;rig.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p[4]-y));rig.updateMatrixWorld(true);}
+  const h=camera.getWorldPosition(new THREE.Vector3());rig.position.x+=p[1]-h.x;rig.position.z+=p[3]-h.z;rig.position.y=p[2];vel.set(0,0,0);rig.updateMatrixWorld(true);};
+function paso(){
+  if(!renderer.xr.isPresenting){M.i=-1;M.fin=false;pl.visible=false;return;}const a=performance.now();if(typeof vig!=='undefined')vig.t=-1e9;if(typeof nitidez!=='undefined'&&M.v!=='25 regulada')nitidez.fija=true;
+  if(M.i<0){if(!M.e){M.e=a;}if(a-M.e<2500)return;M.e=0;entrarSandbox();cerrarPanel();mundo.auto=false;botsOn=false;if(typeof tuto!=='undefined')tuto.on=false;M.R=[];M.i=0;M.t=a;M.D=[];M.gira=true;}
+  if(M.fin){pl.visible=true;return;}
+  poner(PTS[M.i]);const d=a-M.l;M.l=a;if(a-M.t>CAL0*1000&&d<3000)M.D.push(d);M.c=Math.max(M.c||0,renderer.info.render.calls);M.tr=Math.max(M.tr||0,renderer.info.render.triangles);
+  if(a-M.t>(CAL0+SEG)*1000){const D=M.D.slice().sort((x,y)=>y-x),s=D.reduce((x,y)=>x+y,0),k=Math.max(1,Math.round(D.length*.05)),w=D.slice(0,k).reduce((x,y)=>x+y,0)/k;M.R.push([Math.round(D.length*1000/(s||1)),Math.round(1000/w),M.c,Math.round(M.tr/1000)]);M.c=M.tr=0;M.i++;M.t=a;M.D=[];M.gira=true;
+    if(M.i>=PTS.length){M.fin=true;M.i=PTS.length-1;guardar();tabla('Listo: '+M.v);const q=camera.getWorldQuaternion(new THREE.Quaternion()),f=new THREE.Vector3(0,0,-1.7).applyQuaternion(q);pl.position.copy(camera.getWorldPosition(new THREE.Vector3())).add(f);pl.quaternion.copy(q);}}
+}
+const rr=renderer.render;renderer.render=function(s,k){if(s===scene&&k===camera)paso();return rr.call(renderer,s,k);};window.MEDIDA25=M;}
