@@ -1162,3 +1162,39 @@ function deco(x,y,z,w,h,d,color){
 // Un solo auto para la ciudad, el Sandbox, el imán y las copias: [largo, alto, ancho, medidas, color, opciones]. s: choca; g: rueda; r: esquinas curvas
 const COCHE=c=>[[0,.60,0,3.9,.50,1.70,c,{s:1,r:.42}],[-.16,1.19,0,2.2,.52,1.44,'#1b2238',{s:1,r:.44}],[-.2,1.48,0,1.80,.09,1.32,c,{r:.42}],[-.02,.90,0,3.74,.12,1.60,c,{r:.46}],[0,.38,0,4.02,.17,1.77,'#2b3040',{r:.46}],[-.16,1.19,0,.09,.53,1.46,c,{}],
   ...[-1.22,1.22].flatMap(a=>[-.78,.78].flatMap(b=>[[a,.33,b,.66,.66,.24,'#15171c',{g:1}],[a,.33,b*1.02,.36,.36,.25,'#a4a9b1',{g:1}]])),...[-.55,.55].flatMap(b=>[[1.88,.66,b,.14,.15,.34,'#fff6d8',{}],[-1.88,.68,b,.14,.13,.32,'#ff3344',{}]]),[1.94,.58,0,.05,.12,.56,'#15171c',{}],...[-.92,.92].map(b=>[.78,1.02,b,.2,.13,.16,c,{r:.05}])];
+
+// ===================================================================
+//  TEMA · guía visual de la interfaz. Todo panel nuevo toma de aquí colores, letra, formas y estados
+//  Guía con ejemplos: arte/interfaz_25/
+// ===================================================================
+const TEMA={
+  color:{fondo:'#14171d',placa:'#222833',alta:'#2f3745',borde:'#4a5464',texto:'#f2eee6',suave:'#b4bcc8',tenue:'#8b94a2',acento:'#ffb547',tinta:'#16181d',bien:'#76d39a',mal:'#ff7a63',opaco:.94},
+  // Tamaño de la letra en milímetros de alto de renglón, para leer a 1,5 m. Menos de «nota» no se usa
+  letra:{nota:22,cuerpo:27,boton:32,titulo:46,cifra:64},peso:{nota:500,cuerpo:500,boton:700,titulo:800,cifra:800},familia:'system-ui,"Segoe UI",Roboto,sans-serif',interlinea:1.32,columna:46, // letras por renglón como máximo
+  forma:{radio:16,borde:2.5,marca:6,aire:14,margen:24,toque:70}, // milímetros. toque: lado mínimo de lo que se toca con la mano
+  tiempo:{senalar:.09,elegir:.16,abrir:.18},                    // segundos
+  distancia:{leer:1.5,mano:.55,baja:-.18},                      // metros: panel de lectura, panel que se toca, y altura respecto a los ojos
+  // Milímetros a puntos del lienzo: ancho del panel en metros y en puntos
+  px:(mm,metros,puntos)=>mm/1000*puntos/metros,
+  // Cada estado cambia el color y también la forma, para que se entienda sin distinguir colores
+  estado:{
+    normal: {placa:'#222833',borde:'#4a5464',grueso:1,  texto:'#f2eee6',icono:'#f2eee6',escala:1},
+    senalado:{placa:'#2f3745',borde:'#f2eee6',grueso:2.2,texto:'#ffffff',icono:'#ffffff',escala:1.06},
+    elegido:{placa:'#ffb547',borde:'#ffb547',grueso:1,  texto:'#16181d',icono:'#16181d',escala:1,marca:true},
+    agotado:{placa:'#1a1e25',borde:'#4a5464',grueso:1,  texto:'#8b94a2',icono:'#6d7683',escala:1,trazos:true}
+  }
+};
+// Fuente lista para el lienzo. k: puntos por milímetro
+TEMA.fuente=(g,t,k)=>{g.font=TEMA.peso[t]+' '+Math.round(TEMA.letra[t]*k)+'px '+TEMA.familia;g.textBaseline='middle';};
+// Rectángulo con las esquinas de siempre: tres curvas y una cortada, arriba a la derecha
+TEMA.ruta=(g,x,y,w,h,k,r=TEMA.forma.radio)=>{r=Math.min(r*k,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.lineTo(x+w,y+r);g.lineTo(x+w,y+h-r);g.arcTo(x+w,y+h,x+w-r,y+h,r);g.lineTo(x+r,y+h);g.arcTo(x,y+h,x,y+h-r,r);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.closePath();};
+TEMA.panel=(g,x,y,w,h,k)=>{const C=TEMA.color;g.save();TEMA.ruta(g,x,y,w,h,k,26);g.globalAlpha=C.opaco;g.fillStyle=C.fondo;g.fill();g.globalAlpha=1;g.lineWidth=TEMA.forma.borde*k;g.strokeStyle=C.borde;g.stroke();g.restore();};
+// Una placa: botón, casilla o fila. Devuelve el color para el texto y el icono
+TEMA.placa=(g,x,y,w,h,k,estado='normal')=>{const e=TEMA.estado[estado],F=TEMA.forma,b=F.borde*e.grueso*k;g.save();const s=e.escala;g.translate(x+w/2,y+h/2);g.scale(s,s);g.translate(-w/2,-h/2);TEMA.ruta(g,0,0,w,h,k);g.fillStyle=e.placa;g.fill();if(e.trazos)g.setLineDash([9*k,7*k]);g.lineWidth=b;g.strokeStyle=e.borde;TEMA.ruta(g,b/2,b/2,w-b,h-b,k);g.stroke();
+  if(e.marca&&h<110*k){g.setLineDash([]);g.fillStyle=e.texto;g.fillRect(w*.3,h-11*k,w*.4,5*k);} // en lo bajo no cabe la palomita: va una raya
+  else if(e.marca){const m=26*k;g.setLineDash([]);g.fillStyle=e.texto;g.beginPath();g.arc(m*.95,m*.95,m*.5,0,7);g.fill();g.strokeStyle=e.placa;g.lineWidth=3.4*k;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(m*.72,m*.96);g.lineTo(m*.89,m*1.13);g.lineTo(m*1.2,m*.76);g.stroke();}g.restore();return e;};
+// Barra de lo que queda: de 0 a 1. Por debajo de un cuarto cambia a rojo y además se parte en tramos
+TEMA.barra=(g,x,y,w,k,v,estado='normal')=>{const h=9*k,C=TEMA.color,p=v<.25,sel=estado==='elegido';g.save();TEMA.ruta(g,x,y,w,h,k,4.5);g.fillStyle=sel?'#c98a2c':C.borde;g.fill();if(v>0){g.fillStyle=sel?C.tinta:p?C.mal:C.texto;if(p)for(let i=0,a=11*k;i*(a+4*k)<w*v;i++)g.fillRect(x+i*(a+4*k),y,Math.min(a,w*v-i*(a+4*k)),h);else{TEMA.ruta(g,x,y,Math.max(h,w*v),h,k,4.5);g.fill();}}g.restore();};
+// Iconos de línea en una rejilla de 24 con trazo de 2: se dibujan en el color que toque
+TEMA.icono={cerrar:'M5 5L19 19M19 5L5 19',atras:'M14 5L7 12L14 19',traer:'M12 3V14M7 10L12 15L17 10M5 20H19',fijar:'M8 4H16L15 10L18 13H6L9 10ZM12 13V21',agotado:'M4 12A8 8 0 1 0 20 12A8 8 0 1 0 4 12M6.5 6.5L17.5 17.5',recarga:'M19 12A7 7 0 1 1 16.5 6.6M17 3V7.5H12.5',infinito:'M12 12C9 7 3 7 3 12S9 17 12 12S21 7 21 12S15 17 12 12',ayuda:'M8.5 9A3.5 3.5 0 1 1 12 12.6V14.6M12 18.4V18.6',mano:'M7 12V7.2M10 11.5V4.8M13 11.5V4.4M16 12V6.4M7 11.5C5 9.5 3.4 11 4.6 13L8 18.6C9 20.2 10.4 21 12.4 21C16 21 18 18.6 18 15V9.2',arma:'M3 8H20V12H13L12 14.5H9.5L8.5 19H4.5L6 12H3Z',herramienta:'M4 20L14 10M12 4L20 12L17.5 14.5L9.5 6.5Z',poder:'M13 2.5L5.5 13.5H11L10 21.5L18.5 9.8H12.6Z',objeto:'M12 3L20 7.5V16.5L12 21L4 16.5V7.5ZM4 7.5L12 12L20 7.5M12 12V21'};
+TEMA.dibujarIcono=(g,n,x,y,mm,k,color)=>{const s=mm*k/24;g.save();g.translate(x-12*s,y-12*s);g.scale(s,s);g.strokeStyle=color;g.lineWidth=2;g.lineCap=g.lineJoin='round';g.stroke(new Path2D(TEMA.icono[n]));g.restore();};
