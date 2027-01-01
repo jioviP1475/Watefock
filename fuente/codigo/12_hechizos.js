@@ -21,6 +21,7 @@ function volar3(pos,v,rap,giro,dt,meta){
 // Una vez por sesión: qué se puede hacer con el gatillo
 const PISTA={dragon:'Mantén: caza · Suelta: vuelve y te protege',agua:'Mantén el gatillo: la resaca los trae hacia ti'};
 function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
+  if(tipo.startsWith('l_'))return recibirLatido(tipo.slice(2),origen,destino,mano,extra); // poderes nuevos: ver LATIDOS en 18
   if(tipo==='dragon_fin'){hechizos.forEach(h=>{if(!h.mia&&h.de===R)h.agota?.();});return;} // aviso por red: la guardia de su Dragón se agotó
   const de=R,ali=ajena&&esAliado(R),rumbo=destino.clone(); // solo se dirige mientras mantienes el gatillo; si lo sueltas sigue su último rumbo
   const guia=()=>{const g=ajena?de.meta?.m[mano]?.ap:manos[mano]?.guiando===h?manos[mano].apunte:null;if(g)ajena?rumbo.fromArray(g):rumbo.copy(g);return rumbo.clone();};
@@ -259,6 +260,7 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
   hechizos.push(h);return h;
 }
 function hechizar(dt){
+  pasoLatidos(dt);
   for(const h of [...hechizos]){
     if(!hechizos.includes(h))continue;R=h.de||nadie; // una ronda nueva pudo vaciar la lista
     h.t+=dt;h.paso(h.t,dt);

@@ -1,0 +1,31 @@
+// Fotos desde los ojos de quien lanza y de quien recibe, llamadas y triángulos de cada poder, y los ocho universos
+const fs=require('fs'),{abrir}=require(process.cwd()+'/emu');const DIR=process.env.FOTOS||'fotos';fs.mkdirSync(DIR,{recursive:true});
+(async()=>{const {nav,pags:[p],errores}=await abrir(1);await p.click('#sandbox');await p.click('#entrar');await p.waitForTimeout(1200);
+await p.evaluate(()=>{mundo.auto=false;if(panel.g.visible)cerrarPanel();botsOn=false;window.reset=async(x=0,z=34)=>{await sueltaTodo();ronda();limpiarSup();entorno.forEach(e=>e.usado=true);botsOn=false;await cuadros(12);for(let i=0;i<3&&Math.abs(cabeza().z-z)>.5;i++)await ir(x,z,0);rig.position.y=0;D.position.set(.22,1.35,-.45);I.position.set(-.22,1.3,-.4);D.quaternion.set(0,0,0,1);I.quaternion.set(.2,0,0,.98);await cuadros(10);};
+ window.nucs=(i,d)=>{if(!LAT.on)encenderLatidos(true);ponerNucleo(MI(),i?{base:i,pulsos:6,bebe:0}:null);ponerNucleo(MD(),d?{base:d,pulsos:4,bebe:0}:null);for(const k in recarga)recarga[k]=0;};
+ window.mide=()=>{const c=window.fotoC;renderer.info.autoReset=false;renderer.info.reset();const x=renderer.xr.enabled;renderer.xr.enabled=false;rend(scene,c);renderer.xr.enabled=x;const r=[renderer.info.render.calls,renderer.info.render.triangles];renderer.info.autoReset=true;return r;};});
+const F=async(n,f,a)=>{const u=await p.evaluate(f,a).catch(e=>'EXC '+e.message.slice(0,300));if(typeof u==='string'&&u.startsWith('EXC'))return console.log(n,u);fs.writeFileSync(`${DIR}/${n}.jpg`,Buffer.from(u.f.split(',')[1],'base64'));if(u.b)fs.writeFileSync(`${DIR}/${n}_base.jpg`,Buffer.from(u.b.split(',')[1],'base64'));if(u.d)console.log(n,JSON.stringify(u.d));};
+// cada poder se congela en un instante; ojo: 'lanza' o 'recibe'
+const CASOS=[['nucleos','fuego','aire',null,0],['viento','aire','aire','viento',.14],['ascua_vuelo','aire','fuego','ascua',.22],['ascua_pega','aire','fuego','ascuaP',1.2],['ascua_estalla','aire','fuego','ascuaE',.1],['hilo_aviso','aire','fuego','hilo',.35],['hilo','aire','fuego','hilo',1.3],['picada_aviso','fuego','fuego','picada',.5],['picada','fuego','fuego','picadaC',.06]];
+const solo=process.argv[2];
+for(const [n,i,d,k,t] of CASOS)if(!solo||solo.includes(n))await F(n,async([i,d,k,t])=>{
+  await reset();nucs(i,d);const m=MD(),c=cabeza(),o=posMano(m),q=new V(0,0,0);let pos=null,mir=null;const base=()=>{foto([c.x,c.y,c.z],mir||[c.x+.02,c.y-.18,c.z-3],90,1100,1000);return mide();};
+  if(!k){MD().nuc.pulsos=4;MI().nuc.ab=.6;await llevar(D,c.clone().add(new V(.12,-.16,-.34)),4);await llevar(I,c.clone().add(new V(-.12,-.16,-.34)),4);I.quaternion.set(.35,.15,0,.92);D.quaternion.set(.35,-.15,0,.92);await cuadros(6);return {f:foto([c.x,c.y,c.z],[c.x,c.y-.16,c.z-.34],50,1100,700)};}
+  const a=base(),fb=foto([c.x,c.y,c.z],[c.x+.02,c.y-.18,c.z-3],90,1100,1000);
+  if(k==='viento'){PONER.viento(o.clone().setZ(o.z-.3),new V(0,0,-1),1,{id:'f',a:1,f:1},null);}
+  else if(k.startsWith('ascua')){PONER.ascua(o,tiroA(o,new V(0,1,24),17).multiplyScalar(17),-1,{id:'f',a:1},null);if(k!=='ascua'){const q=LAT.ascuas[0];q.p.set(1.2,1.1,31);q.v.set(0,0,0);q.pega=.01;if(k==='ascuaE'){q.p.set(.5,1,28);estallaAscua(q);}}}
+  else if(k==='hilo'){const h=PONER.hilo(o,new V(-.02,-.03,-1),manos.indexOf(m),{id:'f',a:1},null);window.hh=h;await bt(D,'a-button',1,1);if(MD().habOn){MD().habOn.f=1;MD().habOn.vivo=h;}}
+  else{PONER.picada(c,new V(0,0,26),-1,{id:'f',a:1},null);if(k==='picadaC'){const h=hechizos[0];for(let j=0;j<400&&!h.cae;j++)await cuadros(1);}}
+  const t0=relojJuego;let w=0;while(relojJuego-t0<t&&w++<600)await cuadros(1);const b=base();const f=foto([c.x,c.y,c.z],[c.x+.02,c.y-.18,c.z-3],90,1100,1000);await bt(D,'a-button',0,1);return {f,b:fb,d:{llamadas:b[0]-a[0],triangulos:b[1]-a[1]}};},[i,d,k,t]);
+// quien recibe: el efecto le cae encima
+for(const [n,k] of [['recibe_ascua','ascua'],['recibe_picada','picada'],['recibe_hilo','hilo'],['lado_viento','lv'],['lado_hilo','lh'],['lado_picada','lp'],['recibe_viento','viento']])if(!solo||solo.includes(n))await F(n,async k=>{await reset();encenderLatidos(true);invul=99;await cuadros(3);const c=cabeza(),b=foto([c.x,c.y,c.z],[c.x,c.y-.1,c.z-3],90,1100,1000);
+  if(k==='ascua'){PONER.ascua(c.clone().add(new V(0,-.3,-.6)),new V(),-1,{id:'r',a:1,pr:1},nadie);estallaAscua(LAT.ascuas[0]);await cuadros(4);}
+  else if(k==='picada'){const h=PONER.picada(c,suelo(c),-1,{id:'r',a:1},nadie);h.paso(.1,.01);caePicada(h,suelo(c));await cuadros(3);}
+  else if(k[0]==='l'){ // vistos de lado por otro jugador, a 7 m
+    const o=new V(-3,1.3,26),t=relojJuego;if(k==='lv')PONER.viento(o,new V(1,0,0),-1,{id:'r',a:1,f:1},null);else if(k==='lh'){nadie.meta={m:[{},{p:o.toArray(),ap:[6,1.2,26]}]};PONER.hilo(o,new V(1,0,0),1,{id:'r',a:1},nadie);}else PONER.picada(o,new V(0,0,26),-1,{id:'r',a:1},null);
+    while(relojJuego-t<(k==='lv'?.16:k==='lh'?1.1:.55))await cuadros(1);const f=foto([c.x,c.y,c.z],[0,1.2,26],70,1100,1000);nadie.meta=null;return {f};}
+  else if(k==='viento'){PONER.viento(c.clone().add(new V(.1,-.2,-1.6)),new V(0,0,1),0,{id:'r',a:1,f:1},nadie);await cuadros(6);}
+  else{nadie.meta={m:[{},{p:[.2,1.3,18],ap:[c.x,c.y-.3,c.z]}]};PONER.hilo(new V(.2,1.3,18),c.clone().sub(new V(.2,1.3,18)).normalize(),1,{id:'r',a:1},nadie);const t0=relojJuego;while(relojJuego-t0<1.2)await cuadros(1);}
+  const f=foto([c.x,c.y,c.z],[c.x,c.y-.1,c.z-3],90,1100,1000);nadie.meta=null;return {f,b};},k);
+if(process.env.MUNDOS)for(let w=0;w<8;w++)await F('mundo_'+w,async w=>{if(mundo.i!==w){mundo.auto=false;abrirFractura(w,cabeza().add(new V(0,3,0)),true,true);for(let j=0;j<400&&(mundo.i!==w||j<60);j++)await cuadros(1);const t=relojJuego;while(relojJuego-t<9)await cuadros(1);}await reset();nucs('fuego','fuego');const c=cabeza(),o=posMano(MD());PONER.viento(o.clone().setZ(o.z-.3),new V(0,0,-1),1,{id:'a',a:1,f:1},null);PONER.ascua(o,tiroA(o,new V(3,1,22),17).multiplyScalar(17),-1,{id:'b',a:1},null);PONER.picada(c,new V(-3,0,25),-1,{id:'c',a:1},null);await cuadros(12);const f=foto([c.x,c.y,c.z],[c.x,c.y-.1,c.z-3],90,800,700);let j=0;while(hechizos.length&&j++<400)await cuadros(1);return {f};},w);
+console.log('ERR',errores.length,errores.slice(0,4).join('\n').slice(0,2500));await nav.close();})().catch(e=>{console.log('FALLO',e.message);process.exit(1)});
