@@ -239,7 +239,7 @@ function objetos(dt){
     if(bot)herirBot(bot,b.dano||25);
     if(b.hostil&&daEnBot(b,linea,limite,.45)){b.vida=-1;}
     b.obj.position.add(paso);b.obj.lookAt(b.obj.position.clone().add(b.vel));
-    if(limite<largo&&!d&&!herido&&!bot){son('bala_muro',muro.point);impactoBala(muro,b.vel);if(b.fuego&&brasaT<relojJuego){brasaT=relojJuego+1.1;crearZona('fuego',suelo(muro.point.clone().setY(muro.point.y+.1)),1.3);}}
+    if(limite<largo&&!d&&!herido&&!bot){son('bala_muro',muro.point);impactoBala(muro,b.vel);sacudirCaja(muro.caja,muro.point,b.vel,.30);if(b.fuego&&brasaT<relojJuego){brasaT=relojJuego+1.1;crearZona('fuego',suelo(muro.point.clone().setY(muro.point.y+.1)),1.3);}}
     if(d||herido||bot||limite<largo||b.vida<0){scene.remove(b.obj);balas.splice(i,1);}
   }
   const t=performance.now()/1000;
