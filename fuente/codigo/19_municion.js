@@ -248,11 +248,13 @@ nadie=R=crearR(-1);
   for(const [x,z,a] of [[2.6,14,0],[-33,-14,2],[33,17,-2]])if(libreEn(x,z,1.1))crearCanon(x,z,a);
 }
 bots.forEach(revivir);marcador();
+const giroT=new Muelle(0,1.7,.9);
 function avatar(dt){
   const h=cabeza(),q=rig.quaternion.clone().multiply(camera.quaternion),giro=giroCuerpo();
   // el cuerpo cuelga del cuello, no de los ojos: al agacharte a mirar queda detrás y no te tapa
   const cuello=new V(0,-.1,.06).applyQuaternion(q);h.x+=cuello.x;h.z+=cuello.z;
-  const gt=giro;
+  // el pecho gira detrás de la cabeza, con peso. Solo es lo que se ve: el cinturón, las fundas y las zonas de agarre siguen donde estaban
+  if(Math.abs(giroCorto(giro-giroT.x))>2.2){giroT.x=giro;giroT.v=0;}giroT.paso(giroT.x+giroCorto(giro-giroT.x),dt);const le=giroCorto(giro-giroT.x);if(Math.abs(le)>.7)giroT.x=giro-.7*Math.sign(le);const gt=giroT.x; // nunca más de 40 grados atrás: el hombro no se te mete en la vista
   torso.position.copy(h).setY(h.y-.07);torso.rotation.y=gt;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
   manos.forEach((m,i)=>{
     const p=posMano(m);
