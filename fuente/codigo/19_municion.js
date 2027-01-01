@@ -13,7 +13,7 @@ function nacer(){
 // Al caer sueltas todo ahí mismo y tus habilidades vuelven a repartirse por el mapa
 function perderTodo(p){
   if(sandbox)return;for(const a of [alas,...manos.map(m=>m.guante)]){if(!a)continue;a.puesto=false;a.obj.visible=true;a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
-  for(const a of armas)if(a.funda){a.funda=0;a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
+  for(const a of armas)if(a.funda){a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
   alas=false;manos.forEach(m=>{m.guante=m.red=m.jala=null;});
   if(disco.tiene)crearDon('disco',p.clone().setY(suelo(p).y+1.1),true);for(const t in reserva)if(reserva[t]>0)soltarBalas(p.clone().add(new V((Math.random()-.5)*2.4,0,(Math.random()-.5)*2.4)),t);for(const k of tengo){if(k==='egida')continue;const c=p.clone(),s=SALIDAS.map(q=>[q,Math.abs(q.distanceTo(c)-24)+Math.random()*16]).sort((a,b)=>a[1]-b[1])[0][0];crearDon(k,new V(s.x+(Math.random()-.5)*4,1.15,s.z+(Math.random()-.5)*4),true);}
   nacer();
@@ -301,7 +301,7 @@ function guardarPoses(){for(const e of poses){e.pa.copy(e.p);e.qa.copy(e.q);}for
 function simular(dt){ // todo lo que se mueve
   if(muerto>0){for(const m of manos){m.antes=boton(m,0);m.agarreAntes=boton(m,1);m.xAntes=m.xHab=boton(m,4);m.guardarAntes=boton(m,5);m.mira.visible=false;m.ancla=null;botonesMenu(m);}}else controles();
   fisica(dt);
-  avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);
+  avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoAnillo(dt);pasoPartida(dt);caerBloques(dt);
 }
 const reloj=new THREE.Clock();
 renderer.setAnimationLoop(()=>{

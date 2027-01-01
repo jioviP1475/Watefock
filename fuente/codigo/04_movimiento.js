@@ -277,7 +277,7 @@ function controles(){
     m.antes=gi;
     // Menú (índice 12, si el navegador lo entrega) o Y como respaldo
     const guardar=boton(m,5);
-    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=dtReal;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)inventario(m,p);}
+    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=dtReal;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)tocarB(m);}
     m.guardarAntes=guardar;
     if(m.lado==='left'){
       const eje=m.pad?.axes[2]||0;

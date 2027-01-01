@@ -78,7 +78,7 @@ function ponerPeso(o,tipo){ // o: el modelo. Devuelve los valores que mueven la 
   const P={D,C:U.uC.value,dob:U.uDob.value,o,lado:1,quieta:false};reposarPeso(P);return P;
 }
 // Como cuelga sin moverse: derecho hacia abajo
-function reposarPeso(P){const {D,C}=P;P.cor=null;if(D.a){C[2].copy(D.a);C[1].copy(D.de).add(D.a).multiplyScalar(.5);C[1].y-=D.cae;C[1].x+=D.lado*P.lado;}else{C[1].copy(D.de).setY(D.de.y-D.cae*.5);C[2].copy(D.de).setY(D.de.y-D.cae);}P.dob.set(0,0,0);P.quieta=true;}
+function reposarPeso(P){const {D,C}=P;P.cor=null;C[0].copy(D.de);if(D.a){C[2].copy(D.a);C[1].copy(D.de).add(D.a).multiplyScalar(.5);C[1].y-=D.cae;C[1].x+=D.lado*P.lado;}else{C[1].copy(D.de).setY(D.de.y-D.cae*.5);C[2].copy(D.de).setY(D.de.y-D.cae);}P.dob.set(0,0,0);P.quieta=true;}
 const _pG=new V(),_pA=new V(),_pQ=new THREE.Quaternion(),_pW=new V();
 function pasoPeso(P,dt,lado){
   if(dt<=0)return;const {D,C,o}=P,p=o.position;_pQ.copy(o.quaternion).invert();P.lado=lado;
@@ -183,8 +183,8 @@ function marcador(){
   g.restore();
   if(disco.tiene)for(let i=0;i<3;i++){const on=i<disco.usos,x=424+i*28;g.beginPath();g.arc(x,139,9,0,7);g.lineWidth=4.5;g.strokeStyle=on?colorDisco():'#3a4468';g.stroke();if(on){g.beginPath();g.arc(x,139,2.6,0,7);g.fillStyle='#ffffff';g.fill();}} // cargas del disco
   inv.forEach((o,i)=>{
-    const x=6+i*169,c=o?(COLOR[o.tipo]||'#e8334f'):'#39426a',s=i===sel;caja(x,170,162,50,13,s?'#1d2750e0':'#0b1022b8');if(s){g.lineWidth=3.5;g.strokeStyle='#e9f1ff';redondo(g,x+2,172,158,46,12);g.stroke();}
-    if(o){g.fillStyle=c;g.beginPath();g.arc(x+22,195,8,0,7);g.fill();}g.textAlign='center';g.fillStyle=o?'#ffffff':'#7482ae';escribir(g,o?NOMBRE[o.tipo]:'Libre',x+(o?92:81),o?.listo?187:196,o?120:140,21);
+    const x=6+i*169,c=o?fichaInv(o).c:'#39426a',s=i===sel;caja(x,170,162,50,13,s?'#1d2750e0':'#0b1022b8');if(s){g.lineWidth=3.5;g.strokeStyle='#e9f1ff';redondo(g,x+2,172,158,46,12);g.stroke();}
+    if(o){g.fillStyle=c;g.beginPath();g.arc(x+22,195,8,0,7);g.fill();}g.textAlign='center';g.fillStyle=o?'#ffffff':'#7482ae';escribir(g,o?fichaInv(o).n:'Libre',x+(o?92:81),o?.listo?187:196,o?120:140,21);
     if(o?.listo){g.fillStyle='#ffe27a';escribir(g,'LISTO',x+92,208,120,15);}
   });
   if(aviso){ // un aviso largo va en dos líneas, con la letra igual de grande
@@ -251,6 +251,7 @@ function objetos(dt){
       enMano(a.obj,posMano(a.dueno),q,a.dueno.lado==='left'?-1:1,a.espada);
       if(a.espada){if(a.seg)dosManos(a,dt);else a.obj.quaternion.copy(antes.slerp(q,1-Math.exp(-30*dt)));tajo(a,dt);}
       else{if(a.seg)dosManos(a,dt);a.obj.rotateX(a.patada*.8);a.obj.translateZ(Math.min(.05,a.patada*.075));if(a.re){const F=FUEGO[a.tipo],u=a.tipo==='escopeta'?1:Math.sin(Math.PI*Math.min(1,a.re.t/F.rap));a.obj.rotateZ((a.dueno.lado==='left'?-1:1)*.5*u);a.obj.rotateX(.28*u);}}
+    }else if(a.funda===MOCHILA){if(!AN.m.visible){a.obj.visible=false;a.obj.position.copy(ojosO).y-=.5;}
     }else if(a.funda){
       a.obj.position.copy(cadera(a.funda));a.obj.rotation.set(-Math.PI/2,0,0);
     }else if(a.flota){ // copia puesta en el aire: se queda como la dejaron
