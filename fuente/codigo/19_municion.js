@@ -165,13 +165,22 @@ function pasoArmas(dt){
     }else if(a.cierra)a.pc=Math.max(0,(a.pc||0)-dt*13);else if(a.abierta&&!o.jalaC)a.pc=Math.min(1,(a.pc||0)+dt*16);
     contadorArma(m,a,dt);
   }
-  for(const a of armas)verPartes(a);
+  for(const a of armas)verPartes(a,dt);
   cintoVe(conF,pide,dt);
 }
 const L0=o=>o.lleva?.t;
-function verPartes(a){const P=a.obj.userData.partes;if(!P||!a.obj.visible||a.cer===false)return;const d2=a.obj.position.distanceToSquared(cabeza()),ce=a.dueno||d2<260;if(a.obj.userData.p12)nivelP12(a.obj,!!a.dueno||d2<2.4);if(P.corredera)P.corredera.visible=ce;if(!ce){if(P.cargador)P.cargador.visible=false;return;}const F=FUEGO[a.tipo];
-  if(P.corredera){const b=P.corredera.userData.p0||(P.corredera.userData.p0=P.corredera.position.clone());P.corredera.position.copy(b);P.corredera.position.z+=(a.pc||0)*F.rec;}
-  if(P.cargador){const b=P.cargador.userData.p0||(P.cargador.userData.p0=P.cargador.position.clone());P.cargador.visible=a.tipo==='cohete'?a.n>0||a.re?.f===1:a.mag!==false;P.cargador.position.copy(b).addScaledVector(F.saca,(a.pm||0)*(a.tipo==='cohete'?.3:.12));}}
+// Corredera y cargador pesan: se retrasan, golpean el tope y se asientan. Solo se mueven las piezas; a.obj, de donde sale la bala, no cambia
+const _iV=new V(),_iQ=new THREE.Quaternion();
+function inercia(a,dt){
+  const o=a.obj;let I=a.ine;if(!I||I.p.distanceToSquared(o.position)>4)I=a.ine={p:o.position.clone(),q:o.quaternion.clone(),v:new V(),vl:new V(),g:new V(),co:new Muelle(0,15,.42),cx:new Muelle(0,8,.3),cz:new Muelle(0,8,.3),cy:new Muelle(0,11,.4),pc:a.pc||0,pm:a.pm||0,mag:a.mag};
+  if(dt<=0)return I;_iV.copy(o.position).sub(I.p).divideScalar(dt).clampLength(0,20);I.p.copy(o.position);I.v.lerp(_iV,1-Math.exp(-40*dt));I.vl.lerp(I.v,1-Math.exp(-9*dt));
+  _iQ.copy(o.quaternion).invert();const d=_iV.copy(I.v).sub(I.vl).applyQuaternion(_iQ),q=I.q.invert().premultiply(_iQ).invert(),s=(q.w<0?-2:2)/dt;I.g.lerp(new V(q.x*s,q.y*s,q.z*s).clampLength(0,14),1-Math.exp(-30*dt));I.q.copy(o.quaternion);
+  const pc=a.pc||0,pm=a.pm||0;if(I.pc>.02&&pc<=0)I.co.v-=.55;if(I.pc<.8&&pc>.95)I.co.v+=.35;if(I.pm>.02&&pm<=0){I.cy.v+=.42;I.cx.v+=2.2;}I.pc=pc;I.pm=pm; // choca contra el tope
+  const t=(x,m)=>THREE.MathUtils.clamp(x,-m,m);I.co.paso(t(-d.z*.0011,.0045),dt);I.cx.paso(t(d.z*.014-I.g.x*.006,.05),dt);I.cz.paso(t(-d.x*.014-I.g.z*.006,.05),dt);I.cy.paso(t(-d.y*.0006,.002),dt);return I;
+}
+function verPartes(a,dt){if(a.peso){if(a.dueno)pasoPeso(a.peso,dt,a.dueno.lado==='left'?-1:1);else if(!a.peso.quieta)reposarPeso(a.peso);}const P=a.obj.userData.partes;if(!P||!a.obj.visible||a.cer===false)return;const d2=a.obj.position.distanceToSquared(cabeza()),ce=a.dueno||d2<260;if(a.obj.userData.p12)nivelP12(a.obj,!!a.dueno||d2<2.4);if(P.corredera)P.corredera.visible=ce;if(!ce){if(P.cargador)P.cargador.visible=false;return;}const F=FUEGO[a.tipo],I=a.dueno?inercia(a,dt):a.ine=null;
+  if(P.corredera){const b=P.corredera.userData.p0||(P.corredera.userData.p0=P.corredera.position.clone());P.corredera.position.copy(b);P.corredera.position.z+=(a.pc||0)*F.rec+(I?THREE.MathUtils.clamp(I.co.x,-.002,.006):0);}
+  if(P.cargador){const b=P.cargador.userData.p0||(P.cargador.userData.p0=P.cargador.position.clone());P.cargador.visible=a.tipo==='cohete'?a.n>0||a.re?.f===1:a.mag!==false;P.cargador.position.copy(b).addScaledVector(F.saca,(a.pm||0)*(a.tipo==='cohete'?.3:.12));const r=P.cargador.userData.r0??=P.cargador.rotation.clone();P.cargador.rotation.copy(r);if(I&&a.tipo!=='cohete'){P.cargador.rotation.x+=THREE.MathUtils.clamp(I.cx.x,-.07,.07);P.cargador.rotation.z+=THREE.MathUtils.clamp(I.cz.x,-.07,.07);P.cargador.position.y+=THREE.MathUtils.clamp(I.cy.x,-.004,.003);}}}
 // ---- Contador junto al arma ----
 function contadorArma(m,a,dt){
   if(!a.cont){const v=document.createElement('canvas');v.width=160;v.height=72;const t=new THREE.CanvasTexture(v),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,transparent:true}));s.scale.set(.092,.0414,1);s.renderOrder=7;scene.add(s);a.cont={v,t,s};}

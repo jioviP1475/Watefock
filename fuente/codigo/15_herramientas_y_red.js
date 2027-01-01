@@ -477,7 +477,7 @@ function crearR(id){
   r.bu=new THREE.Mesh(burbuja.m.geometry,matEscudo('#8fa8ff'));scene.add(r.bu);r.marca=crearMarca();verRival(false,r);return r;
 }
 // El modelo de cada arma se crea la primera vez que ese rival la usa
-function armaDeR(h,a){for(const o of h.modelos)if(o)o.visible=false;if(!a)return null;let o=h.modelos[a-1];if(!o){o=h.modelos[a-1]=modelo(TIPOS[a-1]);scene.add(o);}o.visible=true;return o;}
+function armaDeR(h,a){for(const o of h.modelos)if(o)o.visible=false;if(!a)return null;let o=h.modelos[a-1];if(!o){o=h.modelos[a-1]=modelo(TIPOS[a-1]);o.userData.peso=ponerPeso(o,TIPOS[a-1]);scene.add(o);}o.visible=true;return o;}
 function crearMarca(){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texturaTexto('▼','#ffffff'),depthWrite:false,fog:false}));s.scale.set(.9,.17,1);s.renderOrder=11;s.visible=false;scene.add(s);return s;}
 function ponerMarca(s,p,eq,ve,al=.75){const t=partida.on&&partida.modo!=='todos'&&ve&&eq===yo.eq;s.visible=t;if(!t)return;s.material.color.set(COLEQ[eq]||'#ffffff');s.material.depthTest=false;const k=Math.max(1,p.distanceTo(cabeza())*.09);s.scale.set(2.6*k,.49*k,1);s.position.copy(p).setY(p.y+al);}
 function verRival(v,r=R){
@@ -538,7 +538,7 @@ function verMover(dt){
     h.g.position.distanceTo(q)>8?h.g.position.copy(q):h.g.position.lerp(q,k);h.g.quaternion.slerp(new THREE.Quaternion().fromArray(d.q),k);
     cerrar(h.dedos,lado,d.f||[0,0,0]);h.mat.color.set(d.g?0xe8333f:col);R.alas[i].visible=!!d.al;
     if(h.tipo!==d.a||(d.a&&!h.arma)){h.tipo=d.a;h.arma=armaDeR(h,d.a);}else if(h.arma)h.arma.visible=true;
-    if(h.arma)enMano(h.arma,h.g.position,h.g.quaternion,lado,d.a===2||d.a===5);
+    if(h.arma)enMano(h.arma,h.g.position,h.g.quaternion,lado,d.a===2||d.a===5);if(h.arma?.userData.peso)pasoPeso(h.arma.userData.peso,dt,lado<0?-1:1);
     ponerBrazo(h.br,_rH.set(.2*lado,-.13,0).applyQuaternion(R.tr.quaternion).add(R.tr.position).applyAxisAngle(ARRIBA,c[3]).add(R.g.position),_rM.set(0,0,.085).applyQuaternion(h.g.quaternion).add(h.g.position),lado,c[3]+R.tr.rotation.y,dt);
     h.hilo.visible=!!d.w;if(d.w)h.hilo.geometry.setFromPoints([h.g.position,new V().fromArray(d.w)]);
   });
