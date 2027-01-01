@@ -252,7 +252,8 @@ function avatar(dt){
   const h=cabeza(),q=rig.quaternion.clone().multiply(camera.quaternion),giro=giroCuerpo();
   // el cuerpo cuelga del cuello, no de los ojos: al agacharte a mirar queda detrás y no te tapa
   const cuello=new V(0,-.1,.06).applyQuaternion(q);h.x+=cuello.x;h.z+=cuello.z;
-  torso.position.copy(h).setY(h.y-.07);torso.rotation.y=giro;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
+  const gt=giro;
+  torso.position.copy(h).setY(h.y-.07);torso.rotation.y=gt;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
   manos.forEach((m,i)=>{
     const p=posMano(m);
     m.vel.copy(p).sub(m.previa).divideScalar(dt).clampLength(0,15);m.previa.copy(p);gestoSuelta(m,dt);
@@ -263,12 +264,11 @@ function avatar(dt){
     cerrar(m.dedos,m.lado==='left'?-1:1,m.f);
     m.bola.children[0].material.color.set(m.guante?0xe8333f:0x8fa0c8);
     const lado=m.lado==='left'?-1:1;
-    const hombro=new V(.155*lado,-.39,.075).applyAxisAngle(ARRIBA,giro).add(h);
-    const codo=hombro.clone().lerp(p,.5).add(new V(.1*lado,-.12,.08).applyAxisAngle(ARRIBA,giro));
+    const hombro=new V(.155*lado,-.39,.075).applyAxisAngle(ARRIBA,gt).add(h);
     const muneca=new V(0,0,.085).applyQuaternion(m.bola.quaternion).add(m.ancla||p);
-    estirar(brazos[i][0],hombro,codo);estirar(brazos[i][1],codo,muneca);brazos[i][2].position.copy(codo);
+    ponerBrazo(brazos[i],hombro,muneca,lado,gt,dt);
     espalda[i].visible=!!alas;espalda[i].rotation.z=(i?1:-1)*(p.y-hombro.y)*.9;
-    brazos[i].forEach(t=>t.visible=!!m.pad);
+    brazos[i].m.visible=!!m.pad;
   });
 }
 

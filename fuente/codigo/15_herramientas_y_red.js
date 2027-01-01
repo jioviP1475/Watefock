@@ -144,7 +144,7 @@ function pasoNuevos(dt){
   {const m=manos.find(q=>q.arma?.tipo==='camara');if(m&&muerto<=0)pasoCamara(m,m.arma,dt);else if(visor.g){visor.g.visible=false;resaltar(null);}}
   pasoTabla(dt);pasoGomas(dt);
   if(capa.t>0){capa.t-=dt;if(Math.random()<.35)fx({tp:0,p:cabeza().add(new V((Math.random()-.5)*.9,-.7-Math.random()*.6,(Math.random()-.5)*.9)),c:'#8f7bff',s:.05,vida:.6});if(capa.t<=0){capa.t=.01;finCapa();}}
-  const inv2=capa.t>0;if(inv2!==capa.v){capa.v=inv2;torso.visible=!inv2;brazos.forEach(b=>b.forEach(t=>t.material=inv2?matAura('#8f7bff'):t.userData.mat||(t.userData.mat=t.material)));}
+  const inv2=capa.t>0;if(inv2!==capa.v){capa.v=inv2;torso.visible=!inv2;brazos.forEach(b=>{b.mat??=b.m.material;b.m.material=inv2?b.aura??=auraBrazo(b):b.mat;});}
   if(lunaT>0)lunaT-=dt;if(reboteT>0){reboteT-=dt;const c=cabeza();if(Math.random()<.4)fx({tp:0,p:new V(c.x+(Math.random()-.5)*14,.2,c.z+(Math.random()-.5)*14),c:'#ff9ae8',s:.14,vida:.8,vel:new V(0,2.4,0),g:3});}
   for(let i=frutasX.length-1;i>=0;i--){const f=frutasX[i];f.vida-=dt;if(f.vuela){f.vuela.y-=9.8*dt;f.obj.position.addScaledVector(f.vuela,dt);const n=chocar(f.obj.position,.16);if(n&&n.y>.5&&f.vuela.y<0){if(f.vuela.y>-1.5){f.vuela=null;f.obj.position.y+=.55;}else{f.vuela.y*=-.45;f.vuela.x*=.6;f.vuela.z*=.6;}}else if(n){f.vuela.x*=-.4;f.vuela.z*=-.4;}}if(f.vida<0||!f.obj.visible){scene.remove(f.obj);frutas.splice(frutas.indexOf(f),1);frutasX.splice(i,1);}}
 }
@@ -392,7 +392,7 @@ function chispaDisco(p,n){const c=colorDisco();chispas(p,c,9,8,.09,5);chispas(p,
 function pasoDisco(dt){
   const D=disco,g=D.m.g;D.giro+=dt*(D.est==='vuela'||D.est==='vuelve'?26:D.est==='mano'?5:0);
   if(D.est==='espalda'){ // plano contra la espalda, con las cargas que quedan; sin recogerlo no llevas nada
-    g.visible=D.tiene;if(!D.tiene)return;if(D.rec){const m=D.rec.m;if((D.rec.t-=dt)<0)D.rec=null;else if(boton(m,1)&&!m.arma&&!m.poder&&!m.red&&!m.disco&&tomarDisco(m)){D.rec=null;return;}}const y=giroCuerpo();g.position.copy(torso.position).add(new V(0,-.36,.215).applyAxisAngle(ARRIBA,y));g.rotation.set(Math.PI/2,0,-y,'XYZ');g.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,y,0,'YXZ'));g.scale.setScalar(1);D.m.pintar(D.usos?colorDisco():'#2a3350');return;
+    g.visible=D.tiene;if(!D.tiene)return;if(D.rec){const m=D.rec.m;if((D.rec.t-=dt)<0)D.rec=null;else if(boton(m,1)&&!m.arma&&!m.poder&&!m.red&&!m.disco&&tomarDisco(m)){D.rec=null;return;}}const y=torso.rotation.y;g.position.copy(torso.position).add(new V(0,-.36,.215).applyAxisAngle(ARRIBA,y));g.rotation.set(Math.PI/2,0,-y,'XYZ');g.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,y,0,'YXZ'));g.scale.setScalar(1);D.m.pintar(D.usos?colorDisco():'#2a3350');return;
   }
   g.visible=true;
   if(D.est==='mano'){
@@ -466,11 +466,13 @@ function discoRival(dt){
 }
 const estadoDisco=()=>disco.est==='vuela'||disco.est==='vuelve'?['v',disco.color,+disco.pos.x.toFixed(2),+disco.pos.y.toFixed(2),+disco.pos.z.toFixed(2)]:disco.est==='mano'?['m',disco.color,manos.indexOf(disco.mano)]:['e',disco.color,0,0,0,disco.tiene?1:-1];
 
+const CUELLO=new V(0,-.20,.08);
 function crearR(id){
   const mat=fis('#2fb36a',.35,.38),g=new THREE.Group(),r={esR:true,id,eq:id,g,mat,meta:null,visto:0,manos:[0,1].map(()=>{
-    const h=crearMano(0x2fb36a),hilo=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(),new V()]),new THREE.LineBasicMaterial({color:0xaaffcc})),brazo=new THREE.Mesh(tubo,traje);
-    hilo.frustumCulled=brazo.frustumCulled=false;scene.add(h.g,hilo,brazo);return {...h,hilo,brazo,modelos:TIPOS.map(()=>null),arma:null,tipo:0};})};
-  cuerpoNuevo(g,mat,traje);g.add(casco(mat));scene.add(g);r.alas=[alita(-1),alita(1)];r.alas.forEach((a,i)=>{a.position.set(i?.09:-.09,-.36,.2);g.add(a);});
+    const h=crearMano(0x2fb36a),hilo=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(),new V()]),new THREE.LineBasicMaterial({color:0xaaffcc})),br=crearBrazo(traje,traje);
+    hilo.frustumCulled=false;scene.add(h.g,hilo);return {...h,hilo,br,brazo:br.m,modelos:TIPOS.map(()=>null),arma:null,tipo:0};})};
+  // el torso cuelga del cuello y el casco gira aparte. Donde se acierta sigue siendo la columna recta de siempre (tocaRival)
+  const pecho=new THREE.Group();r.tr=new THREE.Group();r.tr.add(pecho);r.tr.position.copy(CUELLO);pecho.position.copy(CUELLO).negate();r.cab=casco(mat);cuerpoNuevo(pecho,mat,traje);g.add(r.tr,r.cab);scene.add(g);r.alas=[alita(-1),alita(1)];r.alas.forEach((a,i)=>{a.position.set(i?.09:-.09,-.36,.2);pecho.add(a);});
   r.disco=mallaDisco();r.tela=crearTela(250);r.bar=crearBarrera('#7dffb0');r.eg=egida.malla2.clone();const e=new THREE.Mesh(egida.malla2.children[0].geometry,matEscudo('#5ad0ff'));r.eg.remove(r.eg.children[0]);r.eg.add(e);r.eg.userData={e:e.material};scene.add(r.eg);
   r.bu=new THREE.Mesh(burbuja.m.geometry,matEscudo('#8fa8ff'));scene.add(r.bu);r.marca=crearMarca();verRival(false,r);return r;
 }
@@ -494,15 +496,30 @@ function enviar(d){if(d.t==='x')anotaRoto(d);if(!con?.open)return;if(!invitado&&
 let ultimoMistico=0;
 function golpear(d,k,tipo){
   if(tipo==='mistico'){const t=performance.now();if(t-ultimoMistico<1500)return;ultimoMistico=t;}if(!puedeDanar())return;d=sorpresa(d);
-  enviar({t:'g',para:R.id,d,k:F3(k.toArray())});cargarUlti(d*.35);tension(.12);if(R.meta){historieta(R.g.position.clone());flotar(R.g.position.clone().add(new V((Math.random()-.5)*.5,.35,0)),String(d),'#ffd23d',.45,.9);}son('golpe',R.g.position);
+  (R.golpeK??=new V()).copy(k);R.golpeT=performance.now();enviar({t:'g',para:R.id,d,k:F3(k.toArray())});cargarUlti(d*.35);tension(.12);if(R.meta){historieta(R.g.position.clone());flotar(R.g.position.clone().add(new V((Math.random()-.5)*.5,.35,0)),String(d),'#ffd23d',.45,.9);}son('golpe',R.g.position);
 }
 function red(dt){
   if(con&&(envio-=dt)<0){
     envio=1/(Rs.length<2?30:Rs.length<4?20:15);nEnv++;
-    enviar({t:'e',v:vida,mu:muerto>0?1:undefined,iv:capa.t>0?1:undefined,tb:tabla.t>0?1:undefined,dk:estadoDisco(),hb:estadoHab(),bw:barrera.on?F3([...barrera.obj.position.toArray(),...barrera.dir.toArray()]):undefined,c:F3([...cabeza().toArray(),giroCuerpo()]),m:manos.map(m=>({l:m.lado==='left'?-1:1,g:m.guante?1:0,al:alas?1:0,f:m.f&&F3(m.f),z:m.fin&&F3(m.fin.toArray()),p:F3((m.apoyo?m.bola.position:posMano(m)).toArray()),q:F3(m.bola.quaternion.toArray()),
+    enviar({t:'e',v:vida,mu:muerto>0?1:undefined,iv:capa.t>0?1:undefined,tb:tabla.t>0?1:undefined,dk:estadoDisco(),hb:estadoHab(),bw:barrera.on?F3([...barrera.obj.position.toArray(),...barrera.dir.toArray()]):undefined,c:F3([...cabeza().toArray(),giroCuerpo(),...gestoCabeza()]),m:manos.map(m=>({l:m.lado==='left'?-1:1,g:m.guante?1:0,al:alas?1:0,f:m.f&&F3(m.f),z:m.fin&&F3(m.fin.toArray()),p:F3((m.apoyo?m.bola.position:posMano(m)).toArray()),q:F3(m.bola.quaternion.toArray()),
       a:m.arma?TIPOS.indexOf(m.arma.tipo)+1:0,ap:m.guiando&&m.apunte?F3(m.apunte.toArray()):undefined,w:(w=>w&&F3(w.toArray()))(m.red||m.jala?.obj.position)})),bo:!invitado&&(partida.on||sandbox)&&nEnv%2===0?estadoBots():undefined});
   }
   for(const r of [...Rs])conR(r,()=>verMover(dt));
+}
+// Cabeceo y ladeo de la cabeza: el giro ya va en la postura
+const _gQ=new THREE.Quaternion(),_gE=new THREE.Euler(0,0,0,'YXZ'),_rH=new V(),_rM=new V(),_rV=new V(),_rD=new V();
+function gestoCabeza(){_gE.setFromQuaternion(_gQ.setFromAxisAngle(ARRIBA,-giroCuerpo()).multiply(rig.quaternion).multiply(camera.quaternion));return Math.abs(_gE.y)<1?[_gE.x,_gE.z]:[THREE.MathUtils.clamp(_gE.x>0?Math.PI-_gE.x:-Math.PI-_gE.x,-2.2,2.2),0];}
+// Cómo se ve moverse a otra persona: torso con peso, cabeza real y golpe al recibir daño. Todo se calcula aquí
+function moverTorso(r,c,dt){
+  let A=r.an;const p=r.g.position,co=Math.cos(c[3]),se=Math.sin(c[3]);if(!A||A.p.distanceToSquared(p)>9)A=r.an={p:p.clone(),v:new V(),vl:new V(),g:new Muelle(c[3],1.8,.85),in:new Muelle(0,2.3,.55),la:new Muelle(0,2.3,.55),cx:new Muelle(0,4,.6),cz:new Muelle(0,4,.6),hx:c[4]||0,hz:c[5]||0,vida:r.meta.v};
+  if(dt<=0)return;_rV.copy(p).sub(A.p).divideScalar(dt).clampLength(0,22);A.p.copy(p);A.v.lerp(_rV,1-Math.exp(-12*dt));A.vl.lerp(A.v,1-Math.exp(-4*dt));
+  const loc=(x,z)=>[x*co-z*se,-x*se-z*co],[vl,vf]=loc(A.v.x,A.v.z),[al,af]=loc(A.v.x-A.vl.x,A.v.z-A.vl.z); // a la derecha y hacia delante
+  // daño: el cuerpo se dobla hacia donde empuja el golpe y se apaga solo
+  const v=r.meta.v??250;if(v<A.vida-.5){const k=Math.min(1,(A.vida-v)/30),e=r.golpeK&&r.golpeT>performance.now()-400?r.golpeK:null,[gl,gf]=e?loc(e.x,e.z):[0,-1],l=Math.hypot(gl,gf)||1;A.in.v+=4.6*k*gf/l;A.la.v+=4.6*k*gl/l;A.cx.v+=(gf/l<0?1:-1)*5*k;A.cz.v-=gl/l*4*k;}A.vida=v;
+  let x=-vf*.016-af*.040,z=-vl*.016-al*.040; // las piernas se quedan atrás al arrancar y se adelantan al frenar
+  const i=r.meta.m.findIndex(d=>d.w);if(i>=0){_rD.copy(p).sub(r.manos[i].g.position);const [dl,df]=loc(_rD.x,_rD.z),n=Math.hypot(dl,df,_rD.y)||1,k=THREE.MathUtils.clamp(.35-_rD.y/n,0,1)*.75;x+=(df/n-x)*k;z+=(dl/n-z)*k;} // colgado: el cuerpo sigue la línea que baja de la mano
+  const T=.34;r.tr.rotation.set(THREE.MathUtils.clamp(A.in.paso(THREE.MathUtils.clamp(x,-T,T),dt),-.5,.5),giroCorto(A.g.paso(A.g.x+giroCorto(c[3]-A.g.x),dt)-c[3]),THREE.MathUtils.clamp(A.la.paso(THREE.MathUtils.clamp(z,-T,T),dt),-.5,.5),'YXZ');
+  const k=1-Math.exp(-18*dt);A.hx+=((c[4]||0)-A.hx)*k;A.hz+=((c[5]||0)-A.hz)*k;r.cab.rotation.set(A.hx+A.cx.paso(0,dt),0,A.hz+A.cz.paso(0,dt),'YXZ');
 }
 function verMover(dt){
   if(R.meta&&performance.now()-R.visto>6000){sueltaAjeno(R);R.meta=null;verRival(false);avisar('Se perdió la señal de '+nombreDe(R.id));}
@@ -515,13 +532,14 @@ function verMover(dt){
   ponerMarca(R.marca,R.g.position,R.eq,true,.95);R.tela.poner(R.meta.v??250);R.tela.s.position.copy(R.g.position).setY(R.g.position.y+.52);R.tela.paso(dt,col);
   R.bar.visible=!!R.meta.bw;if(R.meta.bw)colocarBarrera(R.bar,new V().fromArray(R.meta.bw),new V().fromArray(R.meta.bw,3),1);
   if(R.meta.tb){if(Math.random()<.6)fx({tp:0,p:R.g.position.clone().add(new V((Math.random()-.5)*.5,-1.5,(Math.random()-.5)*.5)),c:'#7fe9ff',s:.14,vida:.5});}
+  moverTorso(R,c,dt);
   R.meta.m.forEach((d,i)=>{
     const h=R.manos[i],lado=d.l||1,q=new V().fromArray(d.p);
     h.g.position.distanceTo(q)>8?h.g.position.copy(q):h.g.position.lerp(q,k);h.g.quaternion.slerp(new THREE.Quaternion().fromArray(d.q),k);
     cerrar(h.dedos,lado,d.f||[0,0,0]);h.mat.color.set(d.g?0xe8333f:col);R.alas[i].visible=!!d.al;
     if(h.tipo!==d.a||(d.a&&!h.arma)){h.tipo=d.a;h.arma=armaDeR(h,d.a);}else if(h.arma)h.arma.visible=true;
     if(h.arma)enMano(h.arma,h.g.position,h.g.quaternion,lado,d.a===2||d.a===5);
-    estirar(h.brazo,new V(.2*lado,-.33,.08).applyAxisAngle(ARRIBA,c[3]).add(R.g.position),new V(0,0,.085).applyQuaternion(h.g.quaternion).add(h.g.position));
+    ponerBrazo(h.br,_rH.set(.2*lado,-.13,0).applyQuaternion(R.tr.quaternion).add(R.tr.position).applyAxisAngle(ARRIBA,c[3]).add(R.g.position),_rM.set(0,0,.085).applyQuaternion(h.g.quaternion).add(h.g.position),lado,c[3]+R.tr.rotation.y,dt);
     h.hilo.visible=!!d.w;if(d.w)h.hilo.geometry.setFromPoints([h.g.position,new V().fromArray(d.w)]);
   });
   discoRival(dt);habRival(dt);
