@@ -340,7 +340,7 @@ function crearBrazo(arriba,abajo){
   G.setAttribute('aHue',new THREE.Float32BufferAttribute(S.flatMap((q,i)=>Array(q.attributes.position.count).fill(i)),1));
   const H=[new THREE.Matrix4(),new THREE.Matrix4()],m=fis('#ffffff',0,.6,0,{vc:1,lote:1}),o=new THREE.Mesh(G,m);m.uniforms.uHue={value:H};
   m.vertexShader=m.vertexShader.replace('void main(){vec4 p=vec4(position,1.);vec3 n=normal;',HBR+'void main(){mat4 hu=uHue[int(aHue+.5)];vec4 p=hu*vec4(position,1.);vec3 n=normalize(mat3(hu)*normal);');
-  o.frustumCulled=false;scene.add(o);return {m:o,H,codo:new V(),po:null};
+  o.frustumCulled=false;scene.add(o);const codo=new V();return {m:o,H,codo,po:null,2:{position:codo}}; // brazos[i][2].position sigue siendo el codo: lo usa Picada, en 18
 }
 // h: hombro. t: muñeca, que nunca lleva retraso; el codo sí pesa un poco. lado: −1 izquierda. giro: hacia dónde mira el torso
 function ponerBrazo(B,h,t,lado,giro,dt){
