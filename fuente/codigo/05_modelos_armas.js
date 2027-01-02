@@ -2,7 +2,7 @@
 // La anterior sigue completa en FUEGO_M.pistola y PARTES.pistola: conf.p12=false la devuelve al juego
 const hayP12=typeof P12!=='undefined',usaP12=()=>hayP12&&conf.p12!==false;
 const texP=texVacia(),texA=texVacia();function texVacia(){const f=(...c)=>{const t=new THREE.DataTexture(new Uint8Array(c),1,1);t.needsUpdate=true;return {value:t};};return {tC:f(96,108,122,255),tO:f(255,120,150,255),tN:f(128,128,255,255)};}
-const matP12=new THREE.ShaderMaterial({uniforms:{...U,...texP},defines:{...DEFS},vertexShader:`attribute vec4 tangent;varying vec3 vP,vN,vT;varying float vS;varying vec2 vUv;
+const matP12=new THREE.ShaderMaterial({uniforms:{...U,...texP},defines:{...DEFS,LUZ2:1},vertexShader:`attribute vec4 tangent;varying vec3 vP,vN,vT;varying float vS;varying vec2 vUv;
 void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vT=mat3(modelMatrix)*tangent.xyz;vS=tangent.w;gl_Position=projectionMatrix*viewMatrix*w;}`,
 fragmentShader:LUZ+`varying vec3 vP,vN,vT;varying float vS;varying vec2 vUv;uniform sampler2D tC,tO,tN;
 void main(){vec3 v=cameraPosition-vP;float ds=length(v);v/=ds;int m=ranura(vP);float es=uW[m].x;
@@ -14,7 +14,7 @@ void main(){vec3 v=cameraPosition-vP;float ds=length(v);v/=ds;int m=ranura(vP);f
   else{c=iluminar(col,N,vP,v,ru,me,o.r*(.55+.45*smoothstep(-1.,1.,N.y)),m)+(uCs[m]+uSol[m]*.12)*pow(1.-nv,4.)*.2*(1.-ru*.6)*o.r;
     vec3 L=normalize(v+vec3(0.,.85,0.)+cross(v,vec3(0.,1.,0.))*.5);float a2=ru*ru*ru*ru,nh=max(dot(N,normalize(L+v)),0.),d=nh*nh*(a2-1.)+1.,nl=max(dot(N,L),0.),sp=min(a2/(3.14*d*d),9.)*.25;c+=lu*mix(.35,1.,o.r)*nl*(col*(1.-me)+mix(vec3(.04),col,me)*(sp+.30*me))*ti;}
   c=mix(c,col*2.4,lz);c=tono(niebla(c,vP,v,ds,m));gl_FragColor=vec4(c,1.);}`.replace('LUA','.68').replace('LUB','.42')});
-const matArm3=new THREE.ShaderMaterial({uniforms:{...U,...texA},defines:{...DEFS},side:THREE.DoubleSide,vertexShader:matP12.vertexShader,fragmentShader:matP12.fragmentShader.replace('vec3 G=normalize(vN),','vec3 G=normalize(vN)*(gl_FrontFacing?1.:-1.),')});
+const matArm3=new THREE.ShaderMaterial({uniforms:{...U,...texA},defines:{...DEFS,LUZ2:1},side:THREE.DoubleSide,vertexShader:matP12.vertexShader,fragmentShader:matP12.fragmentShader.replace('vec3 G=normalize(vN),','vec3 G=normalize(vN)*(gl_FrontFacing?1.:-1.),')});
 const geoP12={},hayArm3=typeof ARM3!=='undefined',NUEVAS=hayArm3?{ // cuerpo y piezas móviles, en el mismo sitio que las de siempre
   escopeta:{c:'esc',p:{corredera:['esc_c',0,.0225,-.30]}},metralleta:{c:'met',p:{cargador:['met_m',0,-.026,-.127],corredera:['met_c',0,.062,-.135]}},cohete:{c:'coh',p:{cargador:['coh_m',0,.094,-.70,.88]}}}:{};
 if(hayP12){

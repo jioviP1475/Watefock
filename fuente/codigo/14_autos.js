@@ -46,7 +46,7 @@ function hacerAuto(lod){
 }
 const geoAuto=l=>autoGeo[l]||(autoGeo[l]=hacerAuto(l).map(g=>{g.comun=true;return g;}));
 // Auto suelto: para copiarlo, lanzarlo o enseñarlo en el panel
-const matsAuto={},matPintura=fis('#ffffff',0,.6,0,{vc:1,lote:1,doble:1});function autoCopia(c0){const [a,b]=geoAuto(0),c=c0||'#2f6fd0',g=new THREE.Group(),m=matsAuto[c]||(matsAuto[c]=(()=>{const f=fis(c,0,.6,0,{vc:1,lote:1,doble:1});return f;})());g.add(new THREE.Mesh(a,m),new THREE.Mesh(b,matFisV));g.children.forEach(o=>o.position.y=-.62);return g;}
+const matsAuto={},matPintura=fis('#ffffff',0,.6,0,{vc:1,lote:1,doble:1});matPintura.defines.AUTO=1;function autoCopia(c0){const [a,b]=geoAuto(0),c=c0||'#2f6fd0',g=new THREE.Group(),m=matsAuto[c]||(matsAuto[c]=(()=>{const f=fis(c,0,.6,0,{vc:1,lote:1,doble:1});return f;})());g.add(new THREE.Mesh(a,m),new THREE.Mesh(b,matFisV));g.children.forEach(o=>o.position.y=-.62);return g;}
 // Todos los de la calle en seis dibujos: tres niveles de detalle, carrocería y resto
 const calles={m:[],n:0,lista:[],t:0,sucio:true,o:new V(1e9,0,0)};
 const autoEntero=g=>!g.roto&&!g.partes.some(p=>p.ido||p.v===false);
@@ -62,3 +62,4 @@ function pasoAutos(dt){
 }
 // La cámara copia el auto con su carrocería, no con las cajas
 function figuraAuto(D){const f=maqueta(D),g=OBJ[D.i],a=g.au;f.obj.children.forEach(q=>{q.geometry.dispose();q.dispose();});f.obj.clear();const m=autoCopia(a.c),w=new THREE.Group();m.children.forEach(o=>o.position.y=0);w.add(...m.children);f.obj.add(w);const qv=new THREE.Quaternion().setFromAxisAngle(ARRIBA,a.v?-Math.PI/2:0),de=new V(a.x,a.y,a.z).sub(f.c0);f.mover=(p,k=1,q=_ident)=>{w.position.copy(de).multiplyScalar(k).applyQuaternion(q).add(p);w.quaternion.copy(q).multiply(qv);w.scale.setScalar(k);};f.quitar=()=>{f.obj.removeFromParent();f.rt?.dispose();};return f;}
+reparto.caida=mallaCaida; // lo que se desploma usa el mismo material que la ciudad
