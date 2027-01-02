@@ -15,8 +15,13 @@ function perderTodo(p){
   if(sandbox)return;for(const a of [alas,...manos.map(m=>m.guante)]){if(!a)continue;a.puesto=false;a.obj.visible=true;a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
   for(const a of armas)if(a.funda){a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
   alas=false;manos.forEach(m=>{m.guante=m.red=m.jala=null;});
-  if(disco.tiene)crearDon('disco',p.clone().setY(suelo(p).y+1.1),true);for(const t in reserva)if(reserva[t]>0)soltarBalas(p.clone().add(new V((Math.random()-.5)*2.4,0,(Math.random()-.5)*2.4)),t);for(const k of tengo){if(k==='egida')continue;const c=p.clone(),s=SALIDAS.map(q=>[q,Math.abs(q.distanceTo(c)-24)+Math.random()*16]).sort((a,b)=>a[1]-b[1])[0][0];crearDon(k,new V(s.x+(Math.random()-.5)*4,1.15,s.z+(Math.random()-.5)*4),true);}
+  if(disco.tiene)crearDon('disco',p.clone().setY(suelo(p).y+1.1),true);soltarReserva(p);for(const k of tengo){if(k==='egida')continue;const c=p.clone(),s=SALIDAS.map(q=>[q,Math.abs(q.distanceTo(c)-24)+Math.random()*16]).sort((a,b)=>a[1]-b[1])[0][0];crearDon(k,new V(s.x+(Math.random()-.5)*4,1.15,s.z+(Math.random()-.5)*4),true);}
   nacer();
+}
+// Suelta las balas que llevaba, hasta dos cajas por tipo; las ven todos y las recoge el primero
+function soltarReserva(p){
+  const l=[];for(const t in reserva)for(let i=0,r=reserva[t];i<2&&r>0;i++){const n=Math.min(FUEGO[t].da,r);r-=n;const c=soltarBalas(p.clone().add(new V((Math.random()-.5)*2.4,0,(Math.random()-.5)*2.4)),t,n);c.nid='M'+TOK+(++nItem);l.push({t,n,id:c.nid,p:F3(c.p.toArray())});}
+  if(l.length)envObj('balas',{p:A2(p),l});
 }
 const DISCO_D={n:'Disco de luz',c:'#39d5ff'},fichaDon=k=>k==='disco'?DISCO_D:HAB[k],dones=[],texDon={};
 function dibujoDon(k){if(texDon[k])return texDon[k];const v=document.createElement('canvas');v.width=v.height=192;const g=v.getContext('2d'),c=fichaDon(k).c,f=g.createRadialGradient(96,96,20,96,96,94);f.addColorStop(0,'#0b1130f2');f.addColorStop(.78,'#0b1130d8');f.addColorStop(.86,c);f.addColorStop(.93,c+'66');f.addColorStop(1,c+'00');g.fillStyle=f;g.beginPath();g.arc(96,96,95,0,7);g.fill();if(k==='disco'){g.strokeStyle=c;g.lineWidth=12;g.beginPath();g.arc(96,96,42,0,7);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(96,96,12,0,7);g.fill();}else iconoHab(g,k,96,96,52,c);return texDon[k]=new THREE.CanvasTexture(v);}
@@ -199,11 +204,11 @@ const modeloCaja=(()=>{const M={};return t=>{if(!M[t]){const g=new THREE.Group()
   else if(t==='escopeta')for(let i=0;i<6;i++)for(let j=0;j<4;j++){const r=new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,.09,8),cartuchoR),q=new THREE.Mesh(new THREE.CylinderGeometry(.0225,.0225,.025,8),laton);r.position.set(-.145+i*.058,.035,-.085+j*.056);q.position.set(-.145+i*.058,.082,-.085+j*.056);g.add(r,q);}
   else for(let i=0;i<8;i++)for(let j=0;j<5;j++){const r=new THREE.Mesh(new THREE.CylinderGeometry(.0135,.0135,.09,5,1,true),laton),q=new THREE.Mesh(new THREE.ConeGeometry(.0135,.034,5,1,true),metal);r.position.set(-.16+i*.0455,.035,-.088+j*.044);q.position.set(-.16+i*.0455,.097,-.088+j*.044);g.add(r,q);}
   M[t]=fundir(g).children.find(o=>o.isMesh).geometry;}return new THREE.Mesh(M[t],matFisV);};})();
-function crearMunicion(t,p,extra){const g=new THREE.Group(),m=modeloCaja(t),h=new THREE.Mesh(geoHazDon,auraDe(FUEGO[t].c,.20)),s=rotulo(FUEGO[t].n[0].toUpperCase()+FUEGO[t].n.slice(1),FUEGO[t].c,.7);h.position.y=2.2;h.scale.set(.8,.8,.8);s.position.y=.34;s.renderOrder=8;g.add(m,h,s);g.position.copy(p);g.visible=false;scene.add(g);const c={t,p:p.clone(),obj:g,m,h,s,on:true,f:Math.random()*6,extra,v:0};municiones.push(c);return c;}
+function crearMunicion(t,p,extra,n){const g=new THREE.Group(),m=modeloCaja(t),h=new THREE.Mesh(geoHazDon,auraDe(FUEGO[t].c,.20)),s=rotulo(FUEGO[t].n[0].toUpperCase()+FUEGO[t].n.slice(1),FUEGO[t].c,.7);h.position.y=2.2;h.scale.set(.8,.8,.8);s.position.y=.34;s.renderOrder=8;g.add(m,h,s);g.position.copy(p);g.visible=false;scene.add(g);const c={t,p:p.clone(),obj:g,m,h,s,on:true,f:Math.random()*6,extra,v:0,n};municiones.push(c);return c;}
 function quitarMunicion(c){scene.remove(c.obj);const i=municiones.indexOf(c);if(i>=0)municiones.splice(i,1);}
 function recogerMunicion(c){
   const F=FUEGO[c.t];if(reserva[c.t]>=F.max){if(!(c.lleno>relojJuego-2)){c.lleno=relojJuego;avisar('Ya llevas todas las '+F.n+' que puedes');}return false;}
-  const n=Math.min(F.da,F.max-reserva[c.t]);reserva[c.t]+=n;c.on=false;c.obj.visible=false;c.v=12;avisar('+'+n+' '+F.n);son('municion',null);for(let i=0;i<10;i++)fx({tp:i%3?11:0,p:c.obj.position.clone().add(alAzar(.15)),c:F.c,s:.08,vida:.5,vel:alAzar(2).add(new V(0,1.5,0)),g:4});manos.forEach(m=>{if(m.arma)m.arma.vista=null;});return true;}
+  const n=Math.min(c.n??F.da,F.max-reserva[c.t]);reserva[c.t]+=n;c.on=false;if(c.nid)envObj('cogida',{p:[0,0,0],id:c.nid});c.obj.visible=false;c.v=12;avisar('+'+n+' '+F.n);son('municion',null);for(let i=0;i<10;i++)fx({tp:i%3?11:0,p:c.obj.position.clone().add(alAzar(.15)),c:F.c,s:.08,vida:.5,vel:alAzar(2).add(new V(0,1.5,0)),g:4});manos.forEach(m=>{if(m.arma)m.arma.vista=null;});return true;}
 function pasoMunicion(dt){
   const c=cabeza(),no=bloqueado();for(let i=municiones.length-1;i>=0;i--){const q=municiones[i];
     if(!q.on){if(q.extra)quitarMunicion(q);else if(sandbox&&(q.v-=dt)<=0)q.on=true;continue;}
@@ -216,7 +221,7 @@ const SITIOM=(()=>{const L=[],T=['pistola','metralleta','escopeta','pistola','co
   techosCerca.slice(0,6).forEach((p,i)=>L.push([['cohete','metralleta','escopeta'][i%3],p.clone().setY(p.y+.42)]));return L;})();
 {elegirSitios();for(const t in INGENIOS)for(const [p,an,x] of INGENIOS[t].sitios())crearIngenio(t,p,an||0,1,false,x||{});}
 function repartirMunicion(){[...municiones].forEach(quitarMunicion);for(const [t,p] of SITIOM)crearMunicion(t,p);}
-function soltarBalas(p,t){t=t||(()=>{const l=manos.map(m=>m.arma?.tipo).filter(k=>FUEGO[k]);return l.length&&Math.random()<.7?l[0]:['pistola','metralleta','escopeta'][Math.floor(Math.random()*3)];})();const q=p.clone();chocar(q,.3);q.y=suelo(q).y+.42;crearMunicion(t,q,true);}
+function soltarBalas(p,t,n){t=t||(()=>{const l=manos.map(m=>m.arma?.tipo).filter(k=>FUEGO[k]);return l.length&&Math.random()<.7?l[0]:['pistola','metralleta','escopeta'][Math.floor(Math.random()*3)];})();const q=p.clone();chocar(q,.3);q.y=suelo(q).y+.42;return crearMunicion(t,q,true,n);}
 nacer();
 function pasoRelojes(){for(const m of manos){if(!m.reloj)crearReloj(m);const k=habDe(m),H=HAB[k],f=k==='fractura'?1-hab.ulti/100:Math.max(0,(recarga[k]||0)/Math.max(.1,H.cd)),id=k+Math.round(f*40)+(k==='elixir'?hab.frascos:'')+(k==='cometa'?hab.cometas:'');if(id===m.relojK)continue;m.relojK=id;const g=m.reloj.v.getContext('2d');g.clearRect(0,0,160,160);g.fillStyle='#0a0f28';g.beginPath();g.arc(80,80,78,0,7);g.fill();iconoHab(g,k,80,80,46,f>0?'#5a648c':H.c);g.lineWidth=11;g.strokeStyle='#26305c';g.beginPath();g.arc(80,80,69,0,7);g.stroke();g.strokeStyle=H.c;g.beginPath();g.arc(80,80,69,-1.5708,-1.5708+(1-Math.min(1,f))*6.2832);g.stroke();m.reloj.t.needsUpdate=true;}}
 let relojT=0;

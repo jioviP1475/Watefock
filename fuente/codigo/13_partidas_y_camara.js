@@ -255,7 +255,7 @@ const USO={
       if(g){a.ponT+=dtReal;if(a.ponT>.4){a.ponT=0;m.bloq=true;pulso(m,1,120);ponerCopia(m,a,false);}}else{a.ponT=0;ponerCopia(m,a,true);}return;}
     a.ponT=0;if(!nuevo||a.espera>0)return;const o=posMano(m),d=apunta(m);
     if(!a.foto){
-      const f=sujetoFoto(o,d,a.est);a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar(a.est?'Apunta a un edificio\nA o X: volver a objetos':'Apunta a un objeto\nA o X: copiar edificios');son('error');return;}
+      let f=sujetoFoto(o,d,a.est);const no=f?.D.k==='no'&&f.n;if(no)f=null;a.espera=.4;son('camara',null);fogonazo(f?f.p:o.clone().addScaledVector(d,3),'#ffffff',7,12,.22);pulso(m,.6,50);if(!f){avisar(no?no+': no se puede copiar':a.est?'Apunta a un edificio\nA o X: volver a objetos':'Apunta a un objeto\nA o X: copiar edificios');son('error');return;}
       a.foto=f;f.fig=hacerFigura(f.D);f.yaw0=Math.atan2(d.x,d.z);a.papel=papelFoto(f);a.papel.position.set(0,.03,.03);a.papel.userData.t=0;a.obj.add(a.papel);visor.pos=null;avisar((seSuelta(f.D)?'Toca: cae · Mantén: queda fijo':'Gatillo: colocar')+'\nPalanca: acercar · Otra mano: girar');
     }else if(seSuelta(a.foto.D)){a.ponT=.001;roce(m,.15,20);}else ponerCopia(m,a,false);
   },
@@ -354,12 +354,12 @@ function sujetoFoto(o,d,est=false){
   const obj=(x,n,D,k=.8)=>{cb.setFromObject(x);if(cb.isEmpty())return;const t=cb.getSize(tv),c=cb.getCenter(new V());ve.o3=x;ve(c,Math.max(.07,Math.max(t.x,t.y,t.z)*.5*k),n,D,cb.clone());ve.o3=null;};const cerca=p=>{tv.copy(p).sub(o);const l=tv.dot(d);return l>0&&l<62&&tv.lengthSq()-l*l<9;};
   if(!est){for(const b of bots)if(b.obj.visible)ve(centroBot(b),.72,'Enemigo',{k:'x',t:b.arma});
   for(const r of Rs)if(r.meta&&!r.meta.mu&&r.ve)ve(r.g.position.clone().setY(r.g.position.y-.45),.65,nombreDe(r.id),{k:'x',t:'jugador',co:'#'+r.mat.uniforms.uCol.value.getHexString()});
-  for(const a of armas)if(!a.dueno&&!a.funda&&!a.puesto&&a.obj.visible&&cerca(a.obj.position))obj(a.obj,NARMA[a.tipo]||NUEVO[a.tipo]?.n||(a.tipo==='guante'?'Guantes':'Alas'),{k:'a',t:a.tipo});
-  for(const q of municiones)if(q.on&&q.obj.visible&&cerca(q.obj.position))obj(q.m,'Caja de '+FUEGO[q.t].n,{k:'m',t:q.t});
+  for(const a of armas)if(!a.dueno&&!a.funda&&!a.puesto&&a.obj.visible&&cerca(a.obj.position))obj(a.obj,NARMA[a.tipo]||NUEVO[a.tipo]?.n||(a.tipo==='guante'?'Guantes':'Alas'),{k:'a',t:a.tipo,n:a.n,mg:a.mag?1:0,ca:LIM[a.tipo]?usosDe(a):undefined});
+  for(const q of municiones)if(q.on&&q.obj.visible&&cerca(q.obj.position))obj(q.m,'Caja de '+FUEGO[q.t].n,{k:'m',t:q.t,ba:q.n});
   for(const f of frutas)if(f.obj.visible&&cerca(f.obj.position))obj(f.obj,'Fruta',{k:'f'});
   for(const q of poderes)if(q.obj.visible&&cerca(q.obj.position))ve(q.obj.position,.2,NOMBRE[q.tipo],{k:'p',t:q.tipo});
-  for(const q of dones)if(q.obj.visible&&cerca(q.obj.position))ve(q.obj.position,.33,fichaDon(q.k).n,{k:'d',t:q.k});
-  for(const c of cosas)if(c.obj.visible!==false&&c.tipo!=='hidrante'&&c.tipo!=='ingenio'&&cerca(c.obj.position))obj(c.obj,{barril:'Barril '+({fuego:'de fuego',hielo:'de hielo',rayo:'eléctrico',veneno:'tóxico'}[c.el]||''),bola:'Bola gigante',capsula:'Cápsula'}[c.tipo]||'Objeto',c.tipo==='barril'?{k:'b',t:c.el}:c.tipo==='bola'?{k:'o'}:{k:'cp'});
+  for(const q of dones)if(q.obj.visible&&cerca(q.obj.position))ve(q.obj.position,.33,fichaDon(q.k).n,{k:'no'});
+  for(const c of cosas)if(c.obj.visible!==false&&c.tipo!=='hidrante'&&c.tipo!=='ingenio'&&cerca(c.obj.position))obj(c.obj,{barril:'Barril '+({fuego:'de fuego',hielo:'de hielo',rayo:'eléctrico',veneno:'tóxico'}[c.el]||''),bola:'Bola gigante',capsula:'Cápsula'}[c.tipo]||'Objeto',c.tipo==='barril'?{k:'b',t:c.el}:c.tipo==='bola'?{k:'o'}:{k:'no'});
   for(const c of canones)if(cerca(c.g.position))obj(c.g,'Cañón humano',{k:'cn'});
   for(const i of impulsos)if(cerca(i.g.position))ve(i.g.position.clone().setY(i.g.position.y+.35),.95,'Plataforma de impulso',{k:'i'});
   for(const q of ingenios)if(q.on&&q.ve&&!(q.roto>0)&&cerca(q.obj.position)){const b=cajaIngenio(q),t=b.getSize(new V()),c=b.getCenter(new V());ve(c,q.t==='burbuja'?1.1:Math.min(1.6,Math.max(t.x,t.y,t.z)*.42),q.D.n,{k:'u',t:q.t,par:q.par,co:'#'+q.col.getHexString()},b);}
@@ -512,8 +512,8 @@ function crearCopia(D,p,an,mia,eq,q0,de0){
   p=p.clone();sello('luz',p.clone().setY(p.y+.12),ARRIBA,1.2,.7,'#7dffe0');fogonazo(p.clone().setY(p.y+.8),'#d8fff6',4,9,.3);for(let i=0;i<12;i++)fx({tp:11,p:p.clone().add(new V((Math.random()-.5)*1.6,Math.random()*1.8,(Math.random()-.5)*1.6)),c:i%2?'#7dffe0':'#ffffff',s:.12,vida:.45,vel:new V(0,2.4,0)});son('revela',p);
   const alto=y=>new V(0,y,0).applyQuaternion(Q).add(p);
   if(D.k==='x'){const o=crearSenuelo(p,an,D,mia,eq,1);anotarCopia({ok:()=>o.t>0&&senuelos.includes(o.sen),quita(){o.t=Math.min(o.t,.01);},o},D,p,an,Q,eq,duen,mia);return o;}
-  if(D.k==='a'){if(!mia)return;const a=crearArma(D.t,0,-60,0);a.extra=true;a.trae=0;if(D.t==='camara')a.cargas=1;armas.push(a);a.quieto=false;{const f=figura(D);f.mover(p,1,Q);a.obj.position.copy(f.obj.position);a.obj.quaternion.copy(Q);f.quitar();}a.flota=!D.cae;a.vel.fromArray(D.v0||[0,0,0]);if(D.cae)a.sim=.001;return a;}
-  if(D.k==='m'){const c=crearMunicion(D.t,alto(.2),true);if(D.cae)c.vy=0;return;}
+  if(D.k==='a'){if(!mia)return;const a=crearArma(D.t,0,-60,0);a.extra=true;a.trae=0;if(NUEVO[D.t])a.cargas=1;else if(D.ca!==undefined)a.cargas=D.ca;if(FUEGO[D.t]&&D.n!==undefined){a.n=D.n;a.mag=!!D.mg;a.vista=null;}armas.push(a);a.quieto=false;{const f=figura(D);f.mover(p,1,Q);a.obj.position.copy(f.obj.position);a.obj.quaternion.copy(Q);f.quitar();}a.flota=!D.cae;a.vel.fromArray(D.v0||[0,0,0]);if(D.cae)a.sim=.001;return a;}
+  if(D.k==='m'){const c=crearMunicion(D.t,alto(.2),true,D.ba);D.id=c.nid=D.id||'M'+TOK+(++nItem);if(D.cae)c.vy=0;return;}
   if(D.k==='f'){if(mia){const c=frutaExtra(alto(.11));if(D.cae)c.vuela=new V().fromArray(D.v0||[0,0,0]);}return;}
   if(D.k==='p'){const o=new THREE.Group().add(esfera(D.t,.13)),r=rotulo(NOMBRE[D.t],'#ffffff',1);o.position.copy(alto(.15));r.position.y=.42;o.add(r);scene.add(o);D.id=D.id||'P'+TOK+(++nItem);const q={tipo:D.t,obj:o,t:0,y:p.y+.15,rot:r,extra:true,nid:D.id};poderes.push(q);objHab.push({t:40,paso(){},fin(){scene.remove(o);const i=poderes.indexOf(q);if(i>=0)poderes.splice(i,1);}});return;}
   if(D.k==='d'){if(mia)crearDon(D.t,alto(.23),true);return;}
