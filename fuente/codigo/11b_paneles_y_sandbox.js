@@ -8,6 +8,10 @@ function crearPanel(){
 // ===== Sandbox por pestañas =====
 const DESCB={municion:'Munición para el arma que llevas; si no, de pistola.',barrilfuego:'Barril de fuego: explota y deja llamas.',barrilhielo:'Barril de hielo: congela alrededor.',barrilrayo:'Barril eléctrico: descarga y electrifica el agua.',barrilveneno:'Barril tóxico: deja una nube venenosa.',bola:'Bola gigante: empújala y arrolla lo que haya.',canon:'Cañón humano: asómate a la boca y mira a dónde volar.',capsula:'Cae del cielo con 3 objetos y una fruta.',auto:'Un auto: levántalo, márcalo con el imán o hazlo explotar.',arbol:'Árbol con fruta. Reacciona como planta.',muro:'Pared de edificio para cubrirte.',cajas:'Torre de cajas: quítale la base y se derrumba.',edificio:'Edificio pequeño para demoler.',charco:'Agua: prueba rayo, hielo o fuego encima.',expchica:'Explosión de prueba a 9 metros.',expgrande:'Explosión grande a 14 metros.',derribar:'Derrumba el edificio que miras.',goma:'Charco elástico: salta encima.'};
 const probar={a:'fuego',b:'agua',inv:false,balas:false};
+// Textos de ayuda que cambian con los límites
+Object.assign(DESC,{metralleta:'Mantén el gatillo. 9 por bala, 30 por cargador. Sujétala con las dos manos.',
+  espada:'Muévela rápido para cortar. Bloquea otras espadas. Con las dos manos pega más. Aguanta 21 golpes acertados.',martillo:'Rompe paredes y sacude el suelo. Con las dos manos pega más. Aguanta 15 golpes, también contra muros.',
+  baston:DESC.baston+' Trae 300 de maná en total.',alas:'Aletea para volar: 10 segundos, y toca el suelo para recuperar fuerza, hasta 4 veces. Abre los brazos para planear: no gasta.'});
 const TABS=[
   ['Poderes',()=>[...ELEM.map(e=>({k:'poder',t:e,n:NOMBRE[e],c:COLOR[e],d:DESC[e]})),{k:'runas',n:'Trazar runas: '+(conRunas?'sí':'no'),c:'#9aa4b8',d:'Con runas practicas el dibujo; sin runas salen listos.'}]],
   ['Armas',()=>[...Object.entries(NARMA).map(([t,n])=>({k:'arma',t,n,c:'#ff8a1f',d:DESC[t]})),{k:'disco',t:'disco',n:'Disco de luz',c:colorDisco(),d:DESC.disco},{k:'guante',t:'guante',n:'Guantes',c:'#e8333f',d:DESC.guante},{k:'alas',t:'alas',n:'Alas',c:'#ffffff',d:DESC.alas},{k:'vaciar',n:'Vaciar las manos',c:'#9aa4b8',d:'Suelta todo lo que llevas.'}]],
@@ -251,7 +255,7 @@ function limpiarCreado(){vaciarObra();[...zonas].forEach(z=>quitarZona(z));hechi
   temporales.forEach(t=>{scene.remove(t.o);if(cajas.includes(t.b))quitarCaja(t.b);});temporales.length=0;for(const b of cajas.filter(b=>b.trozo&&!b.edif&&!originales.some(o=>o.containsPoint(b.getCenter(new V())))))quitarCaja(b);autosX.forEach(e=>{const i=entorno.indexOf(e);if(i>=0)entorno.splice(i,1);});autosX.length=0;limpiarCosas();limpiarNuevos();limpiarSup();escombros.length=parts.length=0;avisar('Todo limpio');}
 function tirosContraMi(n,hechizo){for(let i=0;i<n;i++)luego(.6+i*(hechizo?1.1:.55),()=>{const c=cabeza(),a=giroCuerpo()+(Math.random()-.5)*.7,o=c.clone().add(new V(-Math.sin(a)*13,.4,-Math.cos(a)*13)),d=c.clone().sub(o).normalize();if(rayar(o,d,12.4))o.copy(c).addScaledVector(d,-5);fogonazo(o,'#ff4d5e',4,8);if(hechizo){lanzar('fuego',o,d.multiplyScalar(14),true,false,true);const q=proyectiles[proyectiles.length-1];q.eqB=99;q.dano=25;son('lanza_fuego',o);}else{const b=new THREE.Mesh(balaGeo,matBalaE);b.position.copy(o);scene.add(b);balas.push({obj:b,vel:d.multiplyScalar(30),vida:2.5,ajena:true,hostil:true,eqB:99,dano:15});son('pistola',o);}});}
 function salirSandbox(){if(mando0())enviar({t:'sb',on:0});tuto.on=false;sandbox=false;lunaT=reboteT=0;probar.inv=false;modoBots.quietos=modoBots.manso=false;mundo.auto=true;ronda();bots.forEach(revivir);}
-function entrarSandbox(){if(mando0())enviar({t:'sb',on:1});cancelarPartida();sandbox=true;conRunas=false;botsOn=true;modoBots.manso=true;ronda();cartel.visible=true;} // los centinelas empiezan tranquilos: se activan en Pruebas › Atacan
+function entrarSandbox(){if(mando0())enviar({t:'sb',on:1});cancelarPartida();sandbox=true;probar.balas=false;conRunas=false;botsOn=true;modoBots.manso=true;ronda();cartel.visible=true;} // los centinelas empiezan tranquilos: se activan en Pruebas › Atacan
 // devuelve: true = sigue abierto (ya redibujó), 'cierra' = cerrar, false = no es mío
 function elegir18(m,c){
   const k=c.k;
@@ -437,7 +441,7 @@ function fichaInv(o){
   if(o.tipo==='fruta')return {n:'Fruta',t:'+60 de vida',v:null,i:'objeto',c:'#e8334f',e:'normal'};
   if(o.tipo==='arma'){const a=o.a,t=a.tipo,F=FUEGO[t],N=NUEVO[t];
     if(F){const r=quedan(t);return {n:NARMA2[t],t:a.n+' / '+(r>900?'∞':r),v:a.n/F.cap,i:'arma',c:F.c,e:a.n<1&&r<1?'agotado':'normal'};}
-    if(t==='baston')return {n:NARMA2[t],t:Math.round(mana)+' / 100',v:mana/100,i:'herramienta',c:'#5fb4ff',e:'normal'};
+    if(LIM[t]){const c=usosDe(a),M=LIM[t].max;return {n:NARMA2[t]||LIM[t].n,t:t==='baston'?Math.ceil(c)+' de maná':c+(c===1?' golpe':' golpes'),v:c/M,i:'herramienta',c:t==='baston'?'#5fb4ff':'#dfe8f0',e:c<=0?'agotado':'normal'};}
     if(N){const c=a.cargas??N.usos;return {n:N.n,t:c>900?'Sin límite':c+(c===1?' uso':' usos'),v:c>900?null:c/N.usos,i:'herramienta',c:N.c,e:c<1?'agotado':'normal'};}
     return {n:NARMA2[t]||t,t:'Lista',v:null,i:'herramienta',c:'#dfe8f0',e:'normal'};}
   return {n:NOMBRE[o.tipo]||o.tipo,t:o.listo?'Listo para lanzar':'Un lanzamiento',v:null,i:'poder',c:COLOR[o.tipo]||'#ffffff',e:'normal'};

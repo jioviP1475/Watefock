@@ -225,7 +225,7 @@ function hiloVisible(m,fin){
 const _oH=new V();
 
 // ===== Bastón arcano: carga, lanza, barrera y reflejo =====
-let mana=100,elBaston=0,manaT=0;
+let mana=100,manaP=100,elBaston=0,manaT=0; // manaP: el maná del cuadro anterior, para saber cuánto se gastó
 const barrera={on:false,t:0,obj:null};
 function crearBarrera(c){
   const g=new THREE.Group(),d=new THREE.Mesh(new THREE.CircleGeometry(.31,6),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}));g.add(d);
@@ -238,8 +238,9 @@ const PUNTA=new V(0,Math.sin(.55)*.98,-Math.cos(.55)*.98);
 const puntaBaston=a=>PUNTA.clone().applyQuaternion(a.obj.quaternion).add(a.obj.position);
 function quitarOrbe(m){if(m.orbe){scene.remove(m.orbe);m.orbe=null;}m.cB=0;}
 function pasoBaston(dt){
-  const antes=Math.floor(mana/5);mana=Math.min(100,mana+(barrera.on?0:15)*dt);
-  const conB=manos.find(m=>m.arma?.tipo==='baston');
+  const antes=Math.floor(mana/5),conB=manos.find(m=>m.arma?.tipo==='baston'),B=conB?.arma;
+  if(B&&manaP>mana)desgastar(B,manaP-mana); // 300 de maná en total por bastón; recupera 8 por segundo mientras le quede
+  mana=Math.min(100,B?usosDe(B):100,mana+(barrera.on?0:8)*dt);manaP=mana;const alcanza=n=>mana>=n||!!B&&mana>.5&&B.cargas<n;
   for(const m of manos){
     const a=m.arma,g=boton(m,0)&&!m.bloq;
     if(a?.tipo!=='baston'){quitarOrbe(m);m.gB=g;continue;}
@@ -250,10 +251,10 @@ function pasoBaston(dt){
     if(Math.abs(eje)<.3)m.ejeB=false;
     const x=boton(m,4); // impulso
     if(x&&!m.dashB&&![-1,1].some(l=>posMano(m).distanceTo(cadera(l))<.3)){
-      if(mana>=18){mana-=18;vel.copy(dir).multiplyScalar(14);vel.y=Math.max(vel.y,3.5);manos.forEach(o=>o.ancla=null);chispas(cabeza().add(new V(0,-.5,0)),COLOR[el],20,5,.1,0);son('viento');pulso(m,.8,80);}else{son('error');avisar('Sin maná');}
+      if(alcanza(18)){mana=Math.max(0,mana-18);vel.copy(dir).multiplyScalar(14);vel.y=Math.max(vel.y,3.5);manos.forEach(o=>o.ancla=null);chispas(cabeza().add(new V(0,-.5,0)),COLOR[el],20,5,.1,0);son('viento');pulso(m,.8,80);}else{son('error');avisar('Sin maná');}
     }
     m.dashB=x;
-    if(g&&!m.gB){if(mana>=12){mana-=12;m.cB=0;m.orbe=esfera(el,.1);scene.add(m.orbe);m.nivB=0;}else{son('error');avisar('Sin maná');}}
+    if(g&&!m.gB){if(alcanza(12)){mana=Math.max(0,mana-12);m.cB=0;m.orbe=esfera(el,.1);scene.add(m.orbe);m.nivB=0;}else{son('error');avisar('Sin maná');}}
     if(m.orbe&&g){
       if(m.cB<1&&mana>0){const s=Math.min(1-m.cB,dt/1.6);m.cB+=s;mana=Math.max(0,mana-s*24);}
       const r=.45+m.cB*1.5;m.orbe.scale.setScalar(r*(1+Math.sin(relojJuego*18)*.04));m.orbe.position.copy(p).addScaledVector(dir,.1+r*.1);m.orbe.rotation.y+=dt*6;m.orbe.rotation.x+=dt*4;

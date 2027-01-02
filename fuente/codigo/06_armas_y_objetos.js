@@ -1,9 +1,9 @@
 // Balas por cargador, reserva, tiempos y piezas de cada arma
 const FUEGO={
-  pistola:{n:'balas de pistola',cap:12,max:72,da:12,trae:12,rap:1.15,pozo:new V(0,-.13,.05),saca:new V(0,-.98,.2),jala:new V(0,.055,.035),rec:.044,des:.012,des2:.003,pat:1,pat2:.42,c:'#ffd27a'},
-  escopeta:{n:'cartuchos',cap:6,max:36,da:6,trae:6,rap:.46,pozo:new V(0,-.03,-.075),saca:new V(0,-1,0),jala:null,rec:.085,des:.085,des2:.052,pat:1.55,pat2:.6,c:'#ff7a66'},
-  metralleta:{n:'balas de metralleta',cap:30,max:180,da:30,trae:30,rap:1.45,pozo:new V(0,-.06,-.127),saca:new V(0,-1,.05),jala:new V(.04,.062,-.12),rec:.08,des:.044,des2:.015,pat:1.7,pat2:.45,c:'#ffb04a'},
-  cohete:{n:'cohetes',cap:1,max:6,da:2,trae:1,rap:1.9,pozo:new V(0,.094,-.79),saca:new V(0,0,-1),jala:null,rec:0,des:.05,des2:.004,pat:1.5,pat2:.6,c:'#ff5a4a'}
+  pistola:{n:'balas de pistola',cap:12,max:48,da:12,trae:12,rap:1.15,pozo:new V(0,-.13,.05),saca:new V(0,-.98,.2),jala:new V(0,.055,.035),rec:.044,des:.012,des2:.003,pat:1,pat2:.42,c:'#ffd27a'},
+  escopeta:{n:'cartuchos',cap:6,max:24,da:6,trae:6,rap:.46,pozo:new V(0,-.03,-.075),saca:new V(0,-1,0),jala:null,rec:.085,des:.085,des2:.052,pat:1.55,pat2:.6,c:'#ff7a66'},
+  metralleta:{n:'balas de metralleta',cap:30,max:120,da:30,trae:30,rap:1.45,pozo:new V(0,-.06,-.127),saca:new V(0,-1,.05),jala:new V(.04,.062,-.12),rec:.08,des:.044,des2:.015,pat:1.7,pat2:.45,c:'#ffb04a'},
+  cohete:{n:'cohetes',cap:1,max:4,da:1,trae:1,rap:2.4,pozo:new V(0,.094,-.79),saca:new V(0,0,-1),jala:null,rec:0,des:.05,des2:.004,pat:1.5,pat2:.6,c:'#ff5a4a'}
 };
 // Por dónde va la segunda mano: una línea sobre el arma. par: envuelve la misma empuñadura
 const AGARRA={
@@ -115,14 +115,17 @@ const NUEVO={
 //  a.cargas dice lo que le queda a cada objeto: usos, golpes, maná o segundos de aleteo. Viaja con él al soltarlo, pasarlo o guardarlo
 //  La espera es de la persona y por tipo: llevar dos imanes no la salta
 // ===================================================================
-const LIM={espada:{max:21,n:'Espada'},martillo:{max:15,n:'Martillo'},baston:{max:300,n:'Bastón'},alas:{max:50,carga:10,n:'Alas'}}; // alas: 10 s y cuatro recargas de 10
+const LIM={espada:{max:21,n:'Espada',u:'golpes'},martillo:{max:15,n:'Martillo',u:'golpes'},baston:{max:300,n:'Bastón',u:'maná'},alas:{max:50,carga:10,n:'Alas',u:'fuerza'}}; // alas: 10 s y cuatro recargas de 10
 const maxUsos=t=>NUEVO[t]?.usos??LIM[t]?.max,nomUso=t=>NUEVO[t]?.n||LIM[t]?.n,usosDe=a=>a.cargas??(a.cargas=maxUsos(a.tipo));
 const enfria={},falta=t=>Math.max(0,(enfria[t]||0)-relojJuego),esperar=(t,s)=>{enfria[t]=Math.max(enfria[t]||0,relojJuego+s);},VUELVE=10;
 // Gasta n. Al llegar a cero se deshace; en el Sandbox vuelve sola a los 10 s
 function desgastar(a,n=1){
-  const antes=usosDe(a);a.cargas=Math.max(0,antes-n);if(a.cargas>.001||antes<=0)return;
-  a.cargas=0;if(sandbox){a.vuelveT=VUELVE;avisar(nomUso(a.tipo)+': agotado. Vuelve en '+VUELVE+' s');}else{a.agota=.6;avisar(nomUso(a.tipo)+': agotado');}
-  son('error',null,.6);if(a.dueno)pulso(a.dueno,.6,140);
+  const antes=usosDe(a),L=LIM[a.tipo],q=nomUso(a.tipo);a.cargas=Math.max(0,antes-n);const cruza=v=>antes>v&&a.cargas<=v,tiembla=(f,t)=>a.dueno?pulso(a.dueno,f,t):alas===a&&manos.forEach(m=>pulso(m,f,t));if(antes<=0)return;
+  if(a.cargas>.001){ // pocos avisos, y el último se siente en la mano
+    if(L?.u==='golpes'&&(cruza(5)||cruza(1)))avisar(q+': '+(a.cargas===1?'queda 1 golpe':'quedan '+a.cargas+' golpes'));else if(a.tipo==='baston'&&cruza(60))avisar(q+': queda poco maná');else if(a.tipo==='alas'&&cruza(10))avisar('Alas: última carga');else if(!NUEVO[a.tipo]||a.cargas!==1)return;
+    if(a.cargas<=1||!L||L.u!=='golpes'){tiembla(.5,90);son('toque',null,.7);}return;}
+  a.cargas=0;const s=q+': sin '+(L?.u||'usos');if(sandbox){a.vuelveT=VUELVE;avisar(s+'. Vuelve en '+VUELVE+' s');}else{a.agota=.6;avisar(s);}
+  son('error',null,.6);tiembla(.6,140);
 }
 const sinUso=a=>a.cargas!=null&&a.cargas<=0;
 // Gatillo con la herramienta en espera: un clic seco y cuánto falta
@@ -133,7 +136,7 @@ function enEspera(m,a){
 function pasoLimites(dt){
   for(const a of armas){if(a.ajeno!=null||maxUsos(a.tipo)===undefined)continue;
     if(a.vuelveT>0&&(a.vuelveT-=dt)<=0){a.vuelveT=0;a.cargas=maxUsos(a.tipo);a.vu=undefined;if(a.dueno||a.funda||alas===a){avisar(nomUso(a.tipo)+': de nuevo lleno');son('habilidad_toma',null,.5);marcador();}}
-    if(LIM[a.tipo]&&a.agota>0&&!a.dueno?.orbe&&(a.agota-=dt)<=0){agotar(a);continue;}
+    if(LIM[a.tipo]&&a.agota>0&&!a.dueno?.orbe&&!(alas===a&&enSuelo<=0)&&(a.agota-=dt)<=0){agotar(a);continue;}
     if(a.dueno&&NUEVO[a.tipo])a.espera=Math.max(a.espera,falta(a.tipo),sinUso(a)?.2:0);}
   // en el Sandbox también vuelven las balas
   if(sandbox&&!probar.balas)for(const m of manos){const a=m.arma,F=a&&FUEGO[a.tipo];if(!F)continue;if(a.n>0||reserva[a.tipo]>0||a.re||m.lleva){a.sinB=0;continue;}a.sinB=(a.sinB||0)+dt;if(a.sinB>=VUELVE){a.sinB=0;devuelve(a.tipo,F.cap*2);a.vista=null;avisar('Balas de nuevo: recarga');son('municion',null,.6);}}
@@ -203,11 +206,11 @@ function escribir(g,t,x,y,ancho,tam){do{g.font='bold '+tam+'px sans-serif';tam-=
 function marcador(){
   const g=lienzo.getContext('2d'),v=Math.max(0,Math.ceil(vida)),f=Math.min(1,v/250),cv=f>.5?'#5fe3a6':f>.25?'#ffc85a':'#ff5f6d',caja=(x,y,w,h,r,c)=>{g.fillStyle=c;redondo(g,x,y,w,h,r);g.fill();};g.clearRect(0,0,512,320);
   // tu vida: una barra delgada y el número; nada más
-  caja(6,8,500,152,18,'#0b1022c8');caja(20,20,472,13,6.5,'#ffffff20');if(f>0){caja(20,20,Math.max(13,472*f),13,6.5,cv);caja(24,22,Math.max(5,472*f-8),4,2,'#ffffff40');}
+  caja(6,8,500,152,18,'#0b1022c8');caja(20,20,472,13,6.5,'#ffffff20');if(alas){caja(20,37,472,5,2.5,'#ffffff20');const q=fuerzaAlas()/LIM.alas.carga;if(q>0)caja(20,37,Math.max(5,472*q),5,2.5,'#bfe4ff');}if(f>0){caja(20,20,Math.max(13,472*f),13,6.5,cv);caja(24,22,Math.max(5,472*f-8),4,2,'#ffffff40');}
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff';escribir(g,String(v),80,86,124,56);g.fillStyle=cv;escribir(g,'VIDA',80,130,110,18);g.fillStyle='#ffffff1e';g.fillRect(152,48,2,98);
   g.textAlign='left';g.fillStyle='#ffffff';g.save();g.translate(0,14);
   if(!hudPartida(g)){escribir(g,sandbox?'Sandbox':con?'Sala: '+(Rs.length+1)+' personas':'Sala de espera',172,50,316,34);
-  g.fillStyle='#b9c6ee';if(manos.some(m=>m.arma?.tipo==='baston')){caja(172,78,316,24,8,'#ffffff20');caja(172,78,Math.max(16,3.16*mana),24,8,'#2f8fe8');g.fillStyle='#ffffff';escribir(g,'Maná  '+ELNOM[ELEM[elBaston]],184,91,296,20);g.fillStyle='#b9c6ee';}else escribir(g,MUNDOS[mundo.i].n,172,90,316,26);escribir(g,'Combos '+combosVistos.size+' de '+TOTAL_COMBOS,172,125,222,22);}
+  g.fillStyle='#b9c6ee';if(manos.some(m=>m.arma?.tipo==='baston')){caja(172,78,316,24,8,'#ffffff20');caja(172,78,Math.max(16,3.16*mana),24,8,'#2f8fe8');g.fillStyle='#ffffff';escribir(g,ELNOM[ELEM[elBaston]]+' · quedan '+Math.ceil(usosDe(manos.find(m=>m.arma?.tipo==='baston').arma)),184,91,296,20);g.fillStyle='#b9c6ee';}else escribir(g,MUNDOS[mundo.i].n,172,90,316,26);escribir(g,'Combos '+combosVistos.size+' de '+TOTAL_COMBOS,172,125,222,22);}
   g.restore();
   if(disco.tiene)for(let i=0;i<3;i++){const on=i<disco.usos,x=424+i*28;g.beginPath();g.arc(x,139,9,0,7);g.lineWidth=4.5;g.strokeStyle=on?colorDisco():'#3a4468';g.stroke();if(on){g.beginPath();g.arc(x,139,2.6,0,7);g.fillStyle='#ffffff';g.fill();}} // cargas del disco
   inv.forEach((o,i)=>{
@@ -222,7 +225,7 @@ function marcador(){
 }
 const matBalaE=new THREE.MeshBasicMaterial({color:0xff4d5e}),balas=[],balaGeo=new THREE.SphereGeometry(.018,8,6).scale(1,1,30),balaMat=new THREE.MeshBasicMaterial({color:0xfff27a});
 const TIPOS=['pistola','espada','escopeta','metralleta','martillo','cohete','baston',...Object.keys(NUEVO)],TIPOT=[...TIPOS,'guante','alas'];
-const ARMA={pistola:{n:1,dano:25,disp:0,esp:.15,v:70,son:180},escopeta:{n:7,dano:7,disp:.07,esp:.75,v:60,son:110},metralleta:{n:1,dano:7,disp:.02,esp:.09,v:75,son:240}};
+const ARMA={pistola:{n:1,dano:25,disp:0,esp:.22,v:70,son:180},escopeta:{n:7,dano:7,disp:.07,esp:.75,v:60,son:110},metralleta:{n:1,dano:9,disp:.02,esp:.09,v:75,son:240}};
 const balaRoja=new THREE.MeshBasicMaterial({color:0xff6a1a});let brasaT=0;
 function disparar(m){
   if(muerto>0)return;
@@ -299,12 +302,13 @@ function tajo(a,dt){
   const base=punto(a.obj,-.15),fin=punto(a.obj,-.92),dir=fin.clone().sub(a.punta),rapidez=dir.length()/dt;
   a.punta.copy(fin);if(!a.estela||!a.estela.vivo||!estelas.includes(a.estela))a.estela=crearEstela(a.tipo==='martillo'?'#ffb04a':'#8fd8ff',.07,()=>a.dueno&&a.rapida?a.punta:null,14,.16);a.rapida=rapidez>4;a.usada=relojJuego;
   if(rapidez<2.5||a.espera>0||rapidez>60)return;
+  if(sinUso(a)){if(a.vuelveT>0&&rapidez>4){a.espera=1;avisar(nomUso(a.tipo)+': vuelve en '+Math.ceil(a.vuelveT)+' s');}return;}
   const hoja=new THREE.Line3(base,fin);
   if(a.tipo==='martillo'&&rapidez>4){
     const muro=dentro(fin);
     if(muro||fin.y<.12){
       onda(fin,'#ffb04a',3);chispas(fin,'#c9a86a',25,9,.2);son('martillo',fin);pulso(a.dueno,1,180);
-      golpeBase(fin,3,55,new Set(),false,muro?3:0);a.espera=.9;return;
+      golpeBase(fin,3,55,new Set(),false,muro?3:0);a.espera=1;desgastar(a);return;
     }
   }
   // Choque de espadas: la hoja rival bloquea
@@ -323,7 +327,7 @@ function tajo(a,dt){
   dir.setLength(Math.min(rapidez,10));
   if(d)acertar(d,dir);
   if(herido)golpear(Math.round((a.tipo==='martillo'?55:40)*fza),dir.clone().multiplyScalar(.8));
-  a.espera=.5;pulso(a.dueno,.9,70);son(a.tipo==='martillo'?'martillo':'corte',fin);
+  a.espera=a.tipo==='martillo'?1:.6;pulso(a.dueno,.9,70);desgastar(a);son(a.tipo==='martillo'?'martillo':'corte',fin);
 }
 function giroCuerpo(){ // usa también el 'arriba' de la cabeza: no se invierte al mirar recto hacia abajo
   const q=rig.quaternion.clone().multiply(camera.quaternion),f=new V(0,0,-1).applyQuaternion(q),u=new V(0,1,0).applyQuaternion(q);
@@ -348,12 +352,21 @@ function quitar(){
   alas=false;manos.forEach(m=>{m.guante=m.red=m.jala=null;});son('suelta');
 }
 // El empuje va al lado contrario del brazo. La brazada de regreso se ignora.
+// Alas: 10 s de aleteo por carga y cuatro recargas, solo en el suelo. Planear no gasta, ni el primer impulso ni los brincos al caminar
+let aireT=0;
+const fuerzaAlas=()=>alas?Math.min(alas.vu??(alas.vu=LIM.alas.carga),usosDe(alas)):0;
+function pasoAlas(dt){
+  aireT=enSuelo>0||manos.some(m=>m.ancla||m.red)?0:aireT+dt;if(!alas)return;const a=alas,f=fuerzaAlas();a.vu=f;
+  if(enSuelo>0){a.vu=Math.min(LIM.alas.carga,usosDe(a),f+dt*2);if(Math.floor(a.vu)!==Math.floor(f))marcador();}
+  else if(aireT>.7&&f>0&&manos.some(m=>m.freno>0)){a.vu=Math.max(0,f-dt);desgastar(a,dt);if(a.vu<=0&&a.cargas>0){avisar('Alas cansadas: planea y toca el suelo');son('error',null,.6);manos.forEach(m=>pulso(m,.4,90));}if(Math.floor(a.vu*2)!==Math.floor(f*2))marcador();}
+}
 function volar(dt){
+  pasoAlas(dt);const fz=fuerzaAlas();
   for(const m of manos){
     const rel=posMano(m).sub(cabeza()),v=m.rel?rel.clone().sub(m.rel).divideScalar(dt):new V();
     m.rel=rel;m.freno=(m.freno||0)-dt;
     const r=v.length();
-    if(!alas||m.ancla||m.red||r<1.3||r>14)continue;
+    if(fz<=0||m.ancla||m.red||r<1.3||r>14)continue;
     v.divideScalar(r);
     if(v.y>.6||m.freno>0&&v.dot(m.dir)<0)continue;
     m.freno=.45;m.dir=v;
