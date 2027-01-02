@@ -45,17 +45,16 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
         [.12,.24].forEach((s,i)=>luego(s,()=>{const w=q.clone().add(alAzar(2.2+i));w.y=Math.max(w.y,.6);estallido('fuego',w,2.4);son('explosion_chica',w,.8);}));}
     };
   }else if(tipo==='rayo'){ // Tormenta: nubes negras que se iluminan por dentro y descargan
-    const centro=destino.clone();centro.y+=13;let prox=.55;const tramos=[];h.dur=6;
-    for(let i=0;i<10;i++){const o=new THREE.Mesh(tubo,matArco('#8fd0ff'));o.visible=false;o.frustumCulled=false;scene.add(o);objs.push(o);tramos.push(o);}
-    sello('rayo',suelo(destino),ARRIBA,4,6);
+    const centro=destino.clone();centro.y+=13;let prox=.55,ji=0;h.dur=6;const TV=crearTormentaV(centro);h.fin=()=>TV.fin();
+    sello('rayo',suelo(destino),ARRIBA,1.7,6,undefined,o=>{o.position.x=destino.x;o.position.z=destino.z;});son('tormenta_fondo',centro);
     h.paso=(t,dt)=>{
-      const mov=guia().sub(destino).multiplyScalar(Math.min(1,dt*2));destino.add(mov);centro.add(mov);
-      if(t<5.4)for(let i=0;i<2;i++)fx({tp:8,p:centro.clone().add(new V((Math.random()-.5)*9,Math.random()*1.6,(Math.random()-.5)*9)),c:'#2b3350',s:1.9,s1:4,vida:1.6,a:1.25,add:0,vel:new V((Math.random()-.5)*2,0,(Math.random()-.5)*2)});
-      if(Math.random()<.12){const p=centro.clone().add(new V((Math.random()-.5)*7,.5,(Math.random()-.5)*7));fx({tp:0,p,c:'#8fc8ff',s:1.4,s1:2.6,vida:.14});luz(p,'#8fc8ff',5,20);}
-      if(t<prox){if(t>prox-.3)tramos.forEach(o=>o.visible=false);return;}
+      const mov=guia().sub(destino).multiplyScalar(Math.min(1,dt*2));destino.add(mov);centro.add(mov);TV.paso(t,dt,h.dur);
+      if((ji-=dt)<0&&t<5.2){ji=.16;fx({tp:8,p:centro.clone().add(new V((Math.random()-.5)*10,-.8,(Math.random()-.5)*9)),c:'#2b2f55',s:1.2,s1:2.8,vida:1.5,a:.8,add:0,vel:new V((Math.random()-.5)*2,-.5,(Math.random()-.5)*2)});} // jirones
+      if(t<prox)return;
       prox+=.45;
-      const fin=cercano(destino,16,ajena)||destino.clone().add(new V((Math.random()-.5)*10,0,(Math.random()-.5)*10));trazar(tramos,centro,fin,1.6,.9);
-      estallido('rayo',fin,2.2);0;0;golpeArea(fin,3,35,vistos,ajena,1.6);if(!ajena)pintarSup(suelo(fin),'rayo',2.2);
+      const fin=cercano(destino,16,ajena)||destino.clone().add(new V((Math.random()-.5)*10,0,(Math.random()-.5)*10));TV.cae(fin);h.cayo=true;
+      fogonazo(fin,'#8fc8ff',9,16,.28);son('rayo_cae',fin);for(let k=0;k<12;k++)fx({tp:11,p:fin,c:k%3?'#8fc8ff':'#ffffff',s:.1+Math.random()*.12,vida:.3+Math.random()*.35,vel:alAzar(6+Math.random()*6),g:9});fx({tp:8,p:fin,c:'#9fb4d8',s:.5,s1:1.6,vida:.9,a:.4,add:0,vel:new V(0,1,0)});
+      golpeArea(fin,3,35,vistos,ajena,1.6);if(!ajena)pintarSup(suelo(fin),'rayo',2.2);
     };
   }else if(tipo==='tierra'){ // Colmillos de roca astillada que levantan polvo y losas
     const dir=destino.clone().sub(origen).setY(0).normalize(),base=origen.clone();
@@ -72,20 +71,25 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
   }else if(tipo==='mistico'){ // Siete espadas espectrales
     const frente=destino.clone().sub(origen).setY(0).normalize(),lado=new V(-frente.z,0,frente.x);
     const espadas=Array.from({length:7},(_,i)=>{
-      const g=(i-3)*.56,ra=lado.clone().multiplyScalar(Math.sin(g)).addScaledVector(ARRIBA,Math.cos(g)),ini=(ajena?origen.clone().addScaledVector(ARRIBA,.35):cabeza()).addScaledVector(frente,.95).addScaledVector(ra,1.12),o=new THREE.Mesh(geoEspectro,matEspectro(i%2?'#b77bff':'#ff5ad0'));o.position.copy(ini);o.scale.setScalar(.01);o.quaternion.setFromUnitVectors(ARRIBA,ra);scene.add(o);objs.push(o);
-      return {o,ini,ra,fin:null,listo:false,sale:.6+((i*3)%7)*.14,es:null};
+      const g=(i-3)*.56,ra=lado.clone().multiplyScalar(Math.sin(g)).addScaledVector(ARRIBA,Math.cos(g)),ini=(ajena?origen.clone().addScaledVector(ARRIBA,.35):cabeza()).addScaledVector(frente,.95).addScaledVector(ra,1.12),o=new THREE.Object3D();o.position.copy(ini);o.scale.setScalar(.01);o.quaternion.setFromUnitVectors(ARRIBA,ra);
+      return {o,ini,ra,fin:null,listo:false,sale:.6+((i*3)%7)*.14,es:null,i,ve:new MuelleV(ini.clone().addScaledVector(ra,1.1).addScaledVector(frente,-.35),3.4,.5),gi:new Muelle(i%2?8.4:-8.4,2.1,.55),rot:o.quaternion.clone(),roto:0,gira:0};
     });
-    h.dur=3.2;h.fin=()=>espadas.forEach(q=>q.es&&(q.es.vivo=false));
+    const EV=crearEspadasV(),_q=new THREE.Quaternion(),_r=new THREE.Quaternion();objs.push(EV.o);h.dur=3.2;h.fin=()=>espadas.forEach(q=>q.es&&(q.es.vivo=false));son('mistico_forma',origen);
+    // lo que se ve cuelga de lo que se calcula: en formación llegan girando y con peso; en vuelo, la punta va donde va el golpe
+    const veEspadas=(t,dt)=>{for(const q of espadas){const vu=t>=q.sale,c=vu?1:Math.min(1,Math.max(0,(t-q.sale+.34)/.3));
+      if(q.listo){q.roto+=dt/.5;EV.pon(q.i,q.ve.p,q.rot,.62,1,q.roto);continue;}
+      if(!vu){q.ve.paso(q.o.position,dt);q.rot.slerp(q.o.quaternion,1-Math.exp(-13*dt));const g=q.gi.paso(0,dt);EV.pon(q.i,q.ve.p,_q.copy(q.rot).multiply(_r.setFromAxisAngle(ARRIBA,g)),q.o.scale.x,.25+.75*c*c,0);}
+      else{q.ve.p.lerp(q.o.position,1-Math.exp(-26*dt));q.ve.v.set(0,0,0);q.gira+=dt*17;q.rot.slerp(q.o.quaternion,1-Math.exp(-22*dt));EV.pon(q.i,q.ve.p,_q.copy(q.rot).multiply(_r.setFromAxisAngle(ARRIBA,q.gira)),.62,1,0);}}};
     h.paso=(t,dt)=>{for(const q of espadas){
       if(q.listo)continue;
       if(t<q.sale){const k=Math.min(1,t*3.4),u=Math.min(1,Math.max(0,(t-q.sale+.32)/.26));q.o.scale.setScalar(.62*(1-(1-k)*(1-k)));q.o.position.copy(q.ini).addScaledVector(q.ra,Math.sin(t*5+q.sale*7)*.03).addScaledVector(frente,-.22*u*(2-u));q.o.quaternion.setFromUnitVectors(ARRIBA,_dm.copy(q.ra).lerp(frente,u*u*(3-2*u)).normalize());continue;}
-      if(!q.es)q.es=crearEstela('#d08bff',.12,()=>q.o.position,16,.3);
+      if(!q.es){q.es=crearEstela(q.i%2?'#ff7ad0':'#a98bff',.085,()=>q.ve.p,16,.26);son('mistico_sale',q.o.position);}
       const g=guia();q.fin=cercano(g,14,ajena)||g;
       const d=q.fin.clone().sub(q.o.position),paso=38*dt;
       q.o.quaternion.setFromUnitVectors(ARRIBA,d.clone().normalize());
-      if(d.length()<=paso||t>q.sale+1.3){q.listo=true;q.o.visible=false;q.es.vivo=false;estallido('mistico',q.fin,1.7);emitir('mistico',q.fin,5,5);golpeArea(q.fin,2.5,30,vistos,ajena,1.4);0;}
+      if(d.length()<=paso||t>q.sale+1.3){q.listo=true;q.ve.p.copy(q.fin).addScaledVector(d.normalize(),-.55);q.es.vivo=false;son('mistico_rompe',q.fin);fogonazo(q.fin,'#c79aff',5,8,.25);for(let k=0;k<11;k++)fx({tp:k%3?1:11,p:q.fin,c:k%2?'#ff8ad8':'#a9b4ff',s:.09+Math.random()*.1,vida:.4+Math.random()*.4,vel:alAzar(3+Math.random()*5),g:5});golpeArea(q.fin,2.5,30,vistos,ajena,1.4);0;}
       else q.o.position.addScaledVector(d.normalize(),paso);
-    }};
+    }veEspadas(t,dt);};
   }else if(tipo==='hielo'){ // Lanza glacial: congela el suelo a su paso y estalla en un bosque de cristal
     const pos=origen.clone(),v=destino.clone().sub(origen).setLength(30),g=new THREE.Group();
     const lanza=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),matCristal('#dffaff'));lanza.scale.set(1,1,6.2);g.add(lanza);
@@ -126,18 +130,18 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
       if(vuelve&&pos.distanceTo(casa)<1.2){h.dur=0;if(!ajena){pulso(manos[mano],1,120);son('disco_toma');}}
     };
   }else if(tipo==='dragon'){ // Dragón Astral. Gatillo apretado: caza y muerde. Al soltarlo: vuelve, se enrosca y te guarda
-    const pos=origen.clone(),v=destino.clone().sub(origen).setLength(20),cola=[pos.clone()],cab=cabezaDragon('#1fa58a'),ma=[fis('#25b595',.35,.42,.03,{vc:1,capa:16}),fis('#1a977c',.35,.42,.02,{vc:1,capa:16})];scene.add(cab);objs.push(cab);
-    const partes=Array.from({length:22},(_,i)=>{const o=new THREE.Mesh(geoEscama,ma[i%2]);o.scale.setScalar(.78*(1-i/26)*(i<3?.8+i*.07:1));scene.add(o);objs.push(o);return o;});
+    const pos=origen.clone(),v=destino.clone().sub(origen).setLength(20),cola=[pos.clone()],cab=new THREE.Object3D(),DV=crearDragonV();h.fin=()=>DV.fin(); // cab y partes solo llevan la cuenta del camino; lo que se ve es DV
+    const partes=Array.from({length:22},(_,i)=>{const o=new THREE.Object3D();o.scale.setScalar(.78*(1-i/26)*(i<3?.8+i*.07:1));return o;});let alien=.5;
     const prev=new V(),_te=new V();let an=0;const mem=new Map(),casa=()=>ajena?de.g.position.clone():cabeza();let tic=0,guarda=false,recto=false,suel=0,guiado=0,tG=0,boca=0;h.dur=6;h.pos=pos;if(ajena)sello(tipo,origen,v,.8,.6);
     // la primera mordida pega fuerte; cada enemigo puede recibir dos más, con una pausa entre ellas
     const bocado=(p,r,d1,d2,hueco,suelo)=>{
       const antes=new Set(vistos);suelo?golpeArea(p,r,d1,vistos,ajena,hueco):golpeBase(p,r,d1,vistos,ajena,hueco);let n=0;for(const x of vistos)if(!antes.has(x)){mem.set(x,{n:1,t:h.t});n++;}
       const no=new Set(vistos);for(const [x,m] of mem)if(m.n<3&&h.t-m.t>.9)no.delete(x);
       if(no.size<vistos.size){const ya=new Set(no);golpeBase(p,r,d2,no,ajena,0);for(const x of no)if(!ya.has(x)){const m=mem.get(x);if(m){m.n++;m.t=h.t;}n++;}}
-      if(n){boca=1;son('dragon_muerde',p);emitir('dragon',p,8,5);}
+      if(n){boca=1;DV.muerde();son('dragon_muerde',p);emitir('dragon',p,8,5);}
     };
     // enroscado absorbe hasta 90 de daño (lo descuenta defensa(), en el visor de quien lo recibe)
-    h.traga=(d,n)=>{const a=Math.min(h.guardia,d),p=cabeza().addScaledVector(n,1.5);p.y-=.6;h.guardia-=a;boca=1;son('dragon_traga',p);fx({tp:12,p,c:'#3df0c0',s:.2,s1:.9,vida:.35});if(h.guardia<=0){tG=Math.max(tG,4.4);avisar('El Dragón se agotó');enviar({t:'h',i:mano,k:'dragon_fin',o:p.toArray(),d:p.toArray()});}return a;};
+    h.traga=(d,n)=>{const a=Math.min(h.guardia,d),p=cabeza().addScaledVector(n,1.5);p.y-=.6;h.guardia-=a;boca=1;DV.muerde();son('dragon_traga',p);fx({tp:12,p,c:'#3df0c0',s:.2,s1:.9,vida:.35});if(h.guardia<=0){tG=Math.max(tG,4.4);avisar('El Dragón se agotó');enviar({t:'h',i:mano,k:'dragon_fin',o:p.toArray(),d:p.toArray()});}return a;};
     const presa=m=>{const o=casa(),l=new THREE.Line3(o,m.clone().sub(o).setLength(Math.max(30,m.distanceTo(o))).add(o)),q=new V();let r=null,md=16;for(const e of objetivos(ajena)){const d=e.distanceTo(pos);if(d<md&&l.closestPointToPoint(e,true,q).distanceTo(e)<2.4){md=d;r=e;}}return r;};
     h.agota=()=>{if(guarda)tG=Math.max(tG,4.4);};
     h.paso=(t,dt)=>{
@@ -147,14 +151,14 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
       }
       if(!guarda){const m=guia();if(guiado<.5&&suel>.12&&(recto||pos.distanceTo(m)<4.5)){recto=true;pos.addScaledVector(v.setY(v.y*Math.max(0,1-dt*3)).setLength(19),dt);if(pos.y<1)pos.y=1;}else{const e=sigue()&&presa(m);volar3(pos,v,19,e?5.5:3.2,dt,e?e.clone():m);}}
       else{const c=casa(),r=Math.hypot(pos.x-c.x,pos.z-c.z),a=Math.atan2(pos.z-c.z,pos.x-c.x)+.7,m=new V(c.x+Math.cos(a)*2.7,c.y-.72+Math.sin(a*2)*.22,c.z+Math.sin(a)*2.7);if(tG<=0&&r>5){volar3(pos,v,24,6,dt,m);an=a-.7;}else{const e=_te.copy(c).sub(prev);if(tG>0&&e.lengthSq()<9){pos.add(e);for(const q of cola)q.add(e);}an+=3*dt;m.set(c.x+Math.cos(an)*2.7,Math.max(suelo(pos).y+.3,c.y-.72+Math.sin(an*2)*.22),c.z+Math.sin(an)*2.7);pos.lerp(m,1-Math.exp(-9*dt));v.set(-Math.sin(an),0,Math.cos(an)).multiplyScalar(8);}prev.copy(c);if(r<5||tG>0)tG+=dt;else if((h.vu=(h.vu||0)+dt)>3)tG=.01;if(tG>0&&!ajena&&h.guardia===undefined)h.guardia=90;}
-      luz(pos,'#3df0c0',5,15);cola.unshift(pos.clone());if(cola.length>260)cola.pop();boca=Math.max(0,boca-dt*4);
+      luz(pos,'#3df0c0',2.4,15);cola.unshift(pos.clone());if(cola.length>260)cola.pop();boca=Math.max(0,boca-dt*4);
       const on=i=>cola[Math.min(cola.length-1,Math.round(i))],d=v.clone().normalize();cab.position.copy(pos).addScaledVector(d,boca*.45);cab.lookAt(pos.clone().add(v));cab.scale.setScalar(Math.min(guarda?.8:1.15,t*4)*(1+boca*.22));
-      serpentea(cola,partes,.15,1.34,i=>Math.sin(t*8-i*.5)*(guarda?.04:.10)*Math.min(1,i*.3));
-      fx({tp:9,p:pos.clone().addScaledVector(v,.05),c:guarda?'#ffd23d':'#3df0c0',s:guarda?.3:.5,vida:.4,vel:v.clone().multiplyScalar(.35)});emitir('dragon',on(20),1,1.5,.5);
+      serpentea(cola,partes,.15,1.34,i=>Math.sin(t*8-i*.5)*(guarda?.04:.10)*Math.min(1,i*.3));DV.paso(t,dt,cab,partes,boca,guarda);if((alien-=dt)<0){alien=guarda?1.7:.95;son('dragon_alienta',pos,guarda?.5:1);}
+      if(Math.random()<dt*34){const p=on(8+Math.random()*60).add(alAzar(.45));if(p.distanceToSquared(cabeza())>4)fx({tp:1,p,c:Math.random()<.55?'#7ff5da':'#c98bff',s:.07+Math.random()*.09,vida:.6,vel:alAzar(.6)});} // polvo de estrellas, nunca junto a la cara
       tic-=dt;
       if(tic<0){tic=.12;if(!guarda)bocado(pos,3,40,20,!ajena&&dentro(pos)?3.6:0,true);else if(tG>0){const c=casa();c.y-=.7;bocado(c,3.6,40,20,0,false);}}
       if(!guarda&&t>h.dur-.05){h.dur=0;explosion(pos,color,7);golpeArea(pos,6,20,new Set(),ajena,5);}
-      if(guarda&&tG>4.5){h.dur=0;const c=casa();c.y-=.7;son('toca_dragon',c);golpeBase(c,4.2,20,new Set(),ajena,0);if(!ajena)empujarBots(c,4,9);for(let i=0;i<partes.length;i+=3)if(partes[i].visible)emitir('dragon',partes[i].position,5,4,.4);} // se despide con un rugido que aparta
+      if(guarda&&tG>4.5){h.dur=0;const c=casa();c.y-=.7;son('toca_dragon',c);golpeBase(c,4.2,20,new Set(),ajena,0);if(!ajena)empujarBots(c,4,9);for(let i=0;i<partes.length;i+=3)if(partes[i].visible)emitir('dragon',partes[i].position,3,4,.4);} // se despide con un rugido que aparta
     };
   }else if(tipo==='agua'){ // Marea Viva: crece con el agua del piso, rompe contra las fachadas y, si sigues apretando, la resaca trae a los enemigos hacia ti
     const pos=suelo(origen.clone()),dir=destino.clone().sub(origen).setY(0).normalize(),g=new THREE.Mesh(geoOla,matOla);g.renderOrder=3;scene.add(g);objs.push(g);h.dur=99;h.pos=pos;h.sinEstela=true;sello('agua',pos.clone().setY(pos.y+.15),ARRIBA,2.4,.9);
@@ -256,7 +260,7 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
       if(ab>3.2){h.dur=0;explosion(pos,'#a43cff',7);onda(pos,'#ff9a3c',5);golpeArea(pos,6,50,vistos,ajena,5);}
     };
   }
-  if(h.pos&&!h.sinEstela){const an={fuego:.3,hielo:.2,vacio:.3,dragon:.55,luz:.35,viento:.4,veneno:.3}[tipo]||.12+(extra?extra.n*.3:.1);const e=crearEstela(tipo==='vacio'?'#a43cff':COLOR[h.el],an,()=>h.pos,28,.5),f0=h.fin;h.fin=()=>{e.vivo=false;f0?.();};}
+  if(h.pos&&!h.sinEstela){const an={fuego:.3,hielo:.2,vacio:.3,dragon:.15,luz:.35,viento:.4,veneno:.3}[tipo]||.12+(extra?extra.n*.3:.1);const e=crearEstela(tipo==='vacio'?'#a43cff':COLOR[h.el],an,()=>h.pos,28,.5),f0=h.fin;h.fin=()=>{e.vivo=false;f0?.();};}
   hechizos.push(h);return h;
 }
 function hechizar(dt){
@@ -264,7 +268,7 @@ function hechizar(dt){
     if(!hechizos.includes(h))continue;R=h.de||nadie; // una ronda nueva pudo vaciar la lista
     h.t+=dt;h.paso(h.t,dt);
     if(h.el==='dragon'||h.el==='vacio'){const ojo=cabeza(),va=h.el==='vacio';h.objs.forEach((o,i)=>{const l=o.isGroup?(va?3.3:1.9):va?1.7:1.35;o.visible=o.position.distanceToSquared(ojo)>l*l;});} // nada enorme pegado a la cara
-    if(h.pos&&h.el){if(Math.random()<.3)emitir(h.el,h.pos,1,1.6,.25);luz(h.pos,COLOR[h.el]||'#ffffff',2.6,11);}
+    if(h.pos&&h.el){if(h.el!=='dragon'&&Math.random()<.3)emitir(h.el,h.pos,1,1.6,.25);luz(h.pos,COLOR[h.el]||'#ffffff',2.6,11);}
     if(h.t>h.dur){h.fin?.();h.objs.forEach(soltar);const i=hechizos.indexOf(h);if(i>=0)hechizos.splice(i,1);}
   }
 }
