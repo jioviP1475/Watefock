@@ -7,7 +7,7 @@ P='07_sonido 08_elementos_y_superficies 10_impactos 11_textos_de_ayuda 11c_poder
 D={}
 for a,l in(('graficos',G),('mecanicas',M),('poderes',P)):
     for n in l.split():D['fuente/codigo/%s.js'%n]=a
-for n in('texturas','p12','armas3'):D['fuente/datos/%s.js'%n]='graficos'
+for n in('texturas','p12','armas3','ciudad'):D['fuente/datos/%s.js'%n]='graficos'
 g=lambda *a:subprocess.run(['git',*a],capture_output=True,text=True,check=True).stdout
 rama=sys.argv[1] if len(sys.argv)>1 else g('rev-parse','--abbrev-ref','HEAD').strip();base=sys.argv[2] if len(sys.argv)>2 else 'origin/main'
 mal=[]
