@@ -237,16 +237,16 @@ function botsRemotos(dt){
 //  SIETE OBJETOS · cada uno con su gesto, su mecánica y su función
 // ===================================================================
 const capa={t:0,h:0},tabla={t:0,m:null,a:null,h:.45,o:null,es:null,vistos:new Map()},gomas=[];let lunaT=0,reboteT=0,golpeSombra=0;
-const DUR_CAPA=7,DUR_TABLA=16;
+const DUR_CAPA=6,DUR_TABLA=12;
 const dirMano=apunta;
 // Atacar desde la sombra: el primer golpe pega más y te descubre
 function sorpresa(d){if(capa.t>0&&d>3){finCapa(true);return Math.round(d*1.5);}return d;}
-function gastarUso(m,a){
-  if(a.cargas==null)a.cargas=NUEVO[a.tipo].usos;a.cargas--;a.espera=NUEVO[a.tipo].cd;
-  if(a.cargas<=0){if(sandbox){a.cargas=NUEVO[a.tipo].usos;return;}a.cargas=0;a.agota=.6;}
-  avisar(NUEVO[a.tipo].n+': '+(a.cargas>0?a.cargas+(a.cargas===1?' uso':' usos'):'agotado'));
+// s: cuánto hay que esperar. La capa y la tabla empiezan a contar cuando se acaba su efecto
+function gastarUso(m,a,s){
+  const t=a.tipo;desgastar(a);a.espera=.12;if(t!=='capa'&&t!=='tabla')esperar(t,s??NUEVO[t].cd);
+  if(a.cargas>0)avisar(NUEVO[t].n+': '+a.cargas+(a.cargas===1?' uso':' usos'));
 }
-function agotar(a){const p=a.obj.position.clone();for(let i=0;i<14;i++)fx({tp:0,p:p.clone().add(alAzar(.1)),c:NUEVO[a.tipo].c,s:.09,vida:.6,vel:alAzar(1.4)});son('suelta',p);if(a.dueno)a.dueno.arma=null;a.dueno=null;a.funda=0;a.puesto=true;a.obj.visible=false;a.agota=0;}
+function agotar(a){const p=a.obj.position.clone();for(let i=0;i<14;i++)fx({tp:0,p:p.clone().add(alAzar(.1)),c:NUEVO[a.tipo]?.c||COLARMA[a.tipo]||'#dfe8f0',s:.09,vida:.6,vel:alAzar(1.4)});son('suelta',p);if(alas===a)alas=false;if(a.tipo==='baston')barrera.on=false;if(a.dueno)soltarApoyo(a);if(a.dueno)a.dueno.arma=null;a.dueno=null;a.funda=0;a.puesto=true;a.obj.visible=false;a.agota=0;}
 const envObj=(k,x={})=>enviar({t:'a',k:'o:'+k,...x});const A2=v=>v.toArray().map(q=>+q.toFixed(2));
 // ---- Gatillo de cada objeto ----
 const USO={
@@ -268,7 +268,7 @@ const USO={
     const u=a.uno;a.uno=null;if(u.p().distanceTo(q.p())<1.2&&u.k===q.k){avisar('Marca otra cosa');return;}gastarUso(m,a);unir(u,q);
   },
   dado(m,a,g,nuevo){if(!nuevo||a.espera>0||a.rueda)return;const d=apunta(m);lanzarDado(m,a,d.multiplyScalar(9).add(new V(0,2.5,0)));},
-  capa(m,a,g,nuevo){if(!nuevo||a.espera>0)return;if(capa.t>0)return finCapa();gastarUso(m,a);capa.t=DUR_CAPA;capa.h=0;son('capa');pulso(m,.7,120);const c=cabeza();for(let i=0;i<26;i++)fx({tp:5,p:c.clone().add(new V((Math.random()-.5)*.9,-Math.random()*1.4,(Math.random()-.5)*.9)),c:i%2?'#8f7bff':'#3a2a6e',s:.16,vida:.7,vel:new V(0,.8,0)});avisar('Eres invisible. Atacar te descubre');envObj('capa',{p:A2(c)});},
+  capa(m,a,g,nuevo){if(!nuevo)return;if(capa.t>0){if(capa.t<DUR_CAPA-.5)finCapa();return;}if(a.espera>0)return;gastarUso(m,a);capa.t=DUR_CAPA;capa.h=0;son('capa');pulso(m,.7,120);const c=cabeza();for(let i=0;i<26;i++)fx({tp:5,p:c.clone().add(new V((Math.random()-.5)*.9,-Math.random()*1.4,(Math.random()-.5)*.9)),c:i%2?'#8f7bff':'#3a2a6e',s:.16,vida:.7,vel:new V(0,.8,0)});avisar('Eres invisible. Atacar te descubre');envObj('capa',{p:A2(c)});},
   resortera(m,a,g,nuevo){ // con una mano: mantener y soltar el gatillo
     if(a.estira)return;if(g&&a.espera<=0){a.cg=Math.min(1,(a.cg||0)+dtReal*1.44);if(Math.random()<.2)roce(m,.1+a.cg*.15,12);}else if(!g&&a.cg>0){const k=a.cg;a.cg=0;if(k>.12)lanzarGoma(m,a,apunta(m),k);}}
 };
@@ -278,7 +278,7 @@ function modoCamara(m,a){if(a.foto){soltarFoto(a);avisar('Foto descartada');son(
 function ponerCopia(m,a,cae){
   const f=posarCopia(m,a,.001),p=f.p.clone(),q=f.q.clone(),an=new THREE.Euler().setFromQuaternion(q,'YXZ').y,D={...f.D,n:f.n};if(D.i!==undefined&&OBJ[D.i]?.h)D.h=OBJ[D.i].h;
   if(cae){D.cae=1;if(f.vc&&f.vc.length()>1.5)D.v0=F3(f.vc.clone().clampLength(0,9).toArray());}if(D.k==='g'||D.k==='c')D.id='k'+TOK+'_'+(++nCap);
-  p.fromArray(F3(p.toArray()));q.fromArray(F3(q.toArray())).normalize();soltarFoto(a);gastarUso(m,a);pulso(m,.8,90);const E={...D};crearCopia(D,p,an,true,yo.eq,q);if(D.id)E.id=D.id;if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D:E,an,q:F3(q.toArray())});
+  p.fromArray(F3(p.toArray()));q.fromArray(F3(q.toArray())).normalize();{const t=f.fig.T,L=Math.max(t.x,t.y,t.z);gastarUso(m,a,L>MAXOBJ?25:L>3.2?10:4);}soltarFoto(a);pulso(m,.8,90);const E={...D};crearCopia(D,p,an,true,yo.eq,q);if(D.id)E.id=D.id;if(!['a','f','d','cp'].includes(D.k))envObj('foto',{p:F3(p.toArray()),D:E,an,q:F3(q.toArray())});
 }
 // ===================================================================
 //  CUERPOS SUELTOS · lo que se suelta con la cámara cae, rueda, choca y golpea. Edificios, paredes y árboles no
@@ -319,7 +319,7 @@ function pasoLibres(dt){
 }
 function copiaRed(d){const L=libres.find(q=>q.id===d.id);if(!L||L.mia)return;const c=new V().fromArray(d.p);if(L.quieto){if(L.c.distanceTo(c)<.04)return;L.despierta?.(L);}L.c.copy(c);L.q.fromArray(d.q).normalize();dormirL(L);} // la última palabra es de quien lo soltó
 function quitarPolos(a){if(a.lin){scene.remove(a.lin,a.pol);a.lin=a.pol=null;}}
-function finCapa(ataque){if(capa.t<=0)return;capa.t=0;son('capa_fin');const c=cabeza();for(let i=0;i<18;i++)fx({tp:0,p:c.clone().add(new V((Math.random()-.5)*.8,-Math.random()*1.3,(Math.random()-.5)*.8)),c:'#8f7bff',s:.12,vida:.5,vel:alAzar(1.5)});avisar(ataque?'¡Golpe desde la sombra!':'Vuelves a ser visible');}
+function finCapa(ataque){if(capa.t<=0)return;capa.t=0;esperar('capa',NUEVO.capa.cd);son('capa_fin');const c=cabeza();for(let i=0;i<18;i++)fx({tp:0,p:c.clone().add(new V((Math.random()-.5)*.8,-Math.random()*1.3,(Math.random()-.5)*.8)),c:'#8f7bff',s:.12,vida:.5,vel:alAzar(1.5)});avisar(ataque?'¡Golpe desde la sombra!':'Vuelves a ser visible');}
 function lugarDe(m,max){const a=puntoApunte(m,max);let p=a.p.clone();if(a.caja&&!a.caja.fijo&&Math.abs(a.p.y-a.caja.max.y)>.05)p.addScaledVector(a.d,-1.2);return suelo(p.setY(p.y+.3));}
 // ---- 1. Cámara Copiona ----
 // Copia exactamente lo que marca el recuadro: las mismas piezas, colores y medidas, en su tamaño original.

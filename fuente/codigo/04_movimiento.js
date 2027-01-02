@@ -260,7 +260,7 @@ function controles(){
     if(rueda.m===m||m.habOn)gatillo=false;const gi=gatillo;if(m.ing){m.ing.D.gatillo?.(m.ing,m,gatillo&&!m.antes);gatillo=false;}
     if(m.disco)usarDisco(m,gatillo,agarre);
     else if(m.poder)usar(m,gatillo);
-    else if(m.arma&&USO[m.arma.tipo])USO[m.arma.tipo](m,m.arma,gatillo,gatillo&&!m.antes);
+    else if(m.arma&&USO[m.arma.tipo])(gatillo&&!m.antes&&enEspera(m,m.arma))||USO[m.arma.tipo](m,m.arma,gatillo,gatillo&&!m.antes);
     else if(m.arma){
       if(gatillo&&!m.arma.espada&&m.arma.tipo!=='baston'&&(!m.antes||m.arma.tipo==='metralleta'))disparar(m);
     }else if(m.guante&&gatillo&&!m.antes&&!enUso){

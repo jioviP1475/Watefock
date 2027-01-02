@@ -102,14 +102,42 @@ function crearArma(tipo,x,y,z){
 }
 // ===== Siete objetos especiales: modelos =====
 const NUEVO={
-  camara:{n:'Cámara Copiona',c:'#7dffe0',usos:3,cd:.5,g:'utilidad',d:'Gatillo: foto. De cerca, un edificio da su pared; de lejos, el edificio entero. Gatillo otra vez: la copia sale en su tamaño real, también en el aire. Palanca: acercar o alejar. Agarre con la otra mano: girarla.'},
-  tabla:{n:'Tabla Estelar',c:'#39d5ff',usos:3,cd:1,g:'movilidad',d:'Gatillo: te subes 16 segundos. Palanca izquierda: te mueves. Gatillo sostenido: vuelas a donde apuntas. Palanca derecha: altura. Sube paredes sola. Agarre: bajarte.'},
-  tambor:{n:'Tambor Vital',c:'#8dffb0',usos:16,cd:.12,g:'curación',d:'Tócalo con la otra mano cuando el aro se cierra. A ritmo cura más, a ti y a tu equipo; cada 4 golpes seguidos empuja a los enemigos.'},
-  iman:{n:'Imán Caótico',c:'#ff5a7a',usos:4,cd:.8,g:'ataque especial',d:'Marca dos cosas con el gatillo: enemigos, autos o paredes. Se atraen y chocan entre sí.'},
-  dado:{n:'Dado del Destino',c:'#ffe14f',usos:3,cd:1,g:'sorpresa',d:'Lánzalo. Según la cara: pianos, todo recargado, festín de frutas, suelo saltarín, cambio de lugar o premio. Afecta a todos.'},
-  capa:{n:'Capa de Sombra',c:'#8f7bff',usos:2,cd:2,g:'defensa',d:'Gatillo: invisible 7 segundos. Al atacar te descubres, pero ese primer golpe pega la mitad más.'},
-  resortera:{n:'Resortera de Goma',c:'#ff9ae8',usos:7,cd:.35,g:'control de área',d:'Sujeta la goma con la otra mano, estira y suelta. Deja charcos elásticos que hacen rebotar a cualquiera; si le das a alguien, sale botando.'}
+  camara:{n:'Cámara Copiona',c:'#7dffe0',usos:2,cd:4,g:'utilidad',d:'Gatillo: foto. De cerca, un edificio da su pared; de lejos, el edificio entero. Gatillo otra vez: la copia sale en su tamaño real, también en el aire. Palanca: acercar o alejar. Agarre con la otra mano: girarla.'},
+  tabla:{n:'Tabla Estelar',c:'#39d5ff',usos:2,cd:15,g:'movilidad',d:'Gatillo: te subes 12 segundos. Palanca izquierda: te mueves. Gatillo sostenido: vuelas a donde apuntas. Palanca derecha: altura. Sube paredes sola. Agarre: bajarte.'},
+  tambor:{n:'Tambor Vital',c:'#8dffb0',usos:12,cd:.12,g:'curación',d:'Tócalo con la otra mano cuando el aro se cierra. A ritmo cura más, a ti y a tu equipo; cada 4 golpes seguidos empuja a los enemigos.'},
+  iman:{n:'Imán Caótico',c:'#ff5a7a',usos:3,cd:8,g:'ataque especial',d:'Marca dos cosas con el gatillo: enemigos, autos o paredes. Se atraen y chocan entre sí.'},
+  dado:{n:'Dado del Destino',c:'#ffe14f',usos:2,cd:12,g:'sorpresa',d:'Lánzalo. Según la cara: pianos, todo recargado, festín de frutas, suelo saltarín, cambio de lugar o premio. Afecta a todos.'},
+  capa:{n:'Capa de Sombra',c:'#8f7bff',usos:2,cd:20,g:'defensa',d:'Gatillo: invisible 6 segundos. Al atacar te descubres, pero ese primer golpe pega la mitad más.'},
+  resortera:{n:'Resortera de Goma',c:'#ff9ae8',usos:8,cd:.8,g:'control de área',d:'Sujeta la goma con la otra mano, estira y suelta. Deja charcos elásticos que hacen rebotar a cualquiera; si le das a alguien, sale botando.'}
 };
+// ===================================================================
+//  LÍMITES · todo se gasta, menos los guantes de telaraña, que no aparecen en ninguna tabla
+//  a.cargas dice lo que le queda a cada objeto: usos, golpes, maná o segundos de aleteo. Viaja con él al soltarlo, pasarlo o guardarlo
+//  La espera es de la persona y por tipo: llevar dos imanes no la salta
+// ===================================================================
+const LIM={espada:{max:21,n:'Espada'},martillo:{max:15,n:'Martillo'},baston:{max:300,n:'Bastón'},alas:{max:50,carga:10,n:'Alas'}}; // alas: 10 s y cuatro recargas de 10
+const maxUsos=t=>NUEVO[t]?.usos??LIM[t]?.max,nomUso=t=>NUEVO[t]?.n||LIM[t]?.n,usosDe=a=>a.cargas??(a.cargas=maxUsos(a.tipo));
+const enfria={},falta=t=>Math.max(0,(enfria[t]||0)-relojJuego),esperar=(t,s)=>{enfria[t]=Math.max(enfria[t]||0,relojJuego+s);},VUELVE=10;
+// Gasta n. Al llegar a cero se deshace; en el Sandbox vuelve sola a los 10 s
+function desgastar(a,n=1){
+  const antes=usosDe(a);a.cargas=Math.max(0,antes-n);if(a.cargas>.001||antes<=0)return;
+  a.cargas=0;if(sandbox){a.vuelveT=VUELVE;avisar(nomUso(a.tipo)+': agotado. Vuelve en '+VUELVE+' s');}else{a.agota=.6;avisar(nomUso(a.tipo)+': agotado');}
+  son('error',null,.6);if(a.dueno)pulso(a.dueno,.6,140);
+}
+const sinUso=a=>a.cargas!=null&&a.cargas<=0;
+// Gatillo con la herramienta en espera: un clic seco y cuánto falta
+function enEspera(m,a){
+  if(!NUEVO[a.tipo]||a.tipo==='tambor'||a.tipo==='capa'&&capa.t>0||a.tipo==='tabla'&&tabla.t>0||a.rueda)return false;
+  const t=sinUso(a)?Math.max(.1,a.vuelveT||0):falta(a.tipo);if(t<=1&&!sinUso(a))return false;son('seco');pulso(m,.22,22);avisar(NUEVO[a.tipo].n+': lista en '+Math.ceil(t)+' s');return true;
+}
+function pasoLimites(dt){
+  for(const a of armas){if(a.ajeno!=null||maxUsos(a.tipo)===undefined)continue;
+    if(a.vuelveT>0&&(a.vuelveT-=dt)<=0){a.vuelveT=0;a.cargas=maxUsos(a.tipo);a.vu=undefined;if(a.dueno||a.funda||alas===a){avisar(nomUso(a.tipo)+': de nuevo lleno');son('habilidad_toma',null,.5);marcador();}}
+    if(LIM[a.tipo]&&a.agota>0&&!a.dueno?.orbe&&(a.agota-=dt)<=0){agotar(a);continue;}
+    if(a.dueno&&NUEVO[a.tipo])a.espera=Math.max(a.espera,falta(a.tipo),sinUso(a)?.2:0);}
+  // en el Sandbox también vuelven las balas
+  if(sandbox&&!probar.balas)for(const m of manos){const a=m.arma,F=a&&FUEGO[a.tipo];if(!F)continue;if(a.n>0||reserva[a.tipo]>0||a.re||m.lleva){a.sinB=0;continue;}a.sinB=(a.sinB||0)+dt;if(a.sinB>=VUELVE){a.sinB=0;devuelve(a.tipo,F.cap*2);a.vista=null;avisar('Balas de nuevo: recarga');son('municion',null,.6);}}
+}
 function armarNuevo(tipo){
   const g=new THREE.Group(),P=(geo,m,x,y,z,s=[1,1,1],r=[0,0,0],q=g)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(...s);o.rotation.set(...r);q.add(o);return o;},e=new THREE.SphereGeometry(1,18,14),osc=fis(0x1a2036,.4,.4),br=NUEVO[tipo].c,luzN=fis(br,0,.3,1.5),cl=fis(0xe9edf6,.1,.42);
   if(tipo==='camara'){
@@ -308,7 +336,7 @@ function tomar(m,a){
   if(m.poder&&a.tipo!=='guante'&&a.tipo!=='alas')return;
   if(a.tipo==='guante'){if(m.guante)return;m.guante=a;a.puesto=true;a.obj.visible=false;}
   else if(a.tipo==='alas'){if(alas)return;alas=a;a.puesto=true;a.obj.visible=false;}
-  else{a.dueno=m;a.funda=0;m.arma=a;m.red=m.jala=null;soltarApoyo(a);if(FUEGO[a.tipo]){if(a.trae){devuelve(a.tipo,a.trae);a.trae=0;}a.vista=null;a.ultT=relojJuego;}}
+  else{a.dueno=m;a.funda=0;m.arma=a;if(NUEVO[a.tipo])a.espera=Math.max(a.espera,falta(a.tipo));m.red=m.jala=null;soltarApoyo(a);if(FUEGO[a.tipo]){if(a.trae){devuelve(a.tipo,a.trae);a.trae=0;}a.vista=null;a.ultT=relojJuego;}}
   a.quieto=a.flota=false;a.obj.children[0].visible=true;pulso(m,.5,40);son('toma');
 }
 function quitar(){

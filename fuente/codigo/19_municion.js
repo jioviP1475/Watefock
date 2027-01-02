@@ -6,7 +6,7 @@ let tBloq=-9;function avisaBloqueo(){if(relojJuego-tBloq>2){tBloq=relojJuego;avi
 const tengo=new Set(['egida']),puedeHab=k=>sandbox||tengo.has(k),ordenHab=()=>sandbox?ORDEN:ORDEN.filter(k=>tengo.has(k));
 // Deja al jugador como al nacer: solo la Égida en las dos manos
 function nacer(){
-  tengo.clear();tengo.add('egida');manos.forEach(o=>o.relojK='');
+  for(const k in enfria)delete enfria[k];tengo.clear();tengo.add('egida');manos.forEach(o=>o.relojK='');
   disco.tiene=false;disco.usos=0;manos.forEach(m=>{soltarCarga(m,false);m.jalaC=null;});for(const t in reserva)reserva[t]=sandbox?FUEGO[t].cap*2:0;if(sandbox){hab.right='egida';hab.left='destello';try{const g=JSON.parse(localStorage.getItem('hab')||'{}');for(const l of ['right','left'])if(HAB[g[l]])hab[l]=g[l];}catch(e){}return;}
   hab.right=hab.left='egida';hab.ulti=0;inv=[null,null,null];marcador();
 }

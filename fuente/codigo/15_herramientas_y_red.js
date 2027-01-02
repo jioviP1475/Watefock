@@ -1,7 +1,7 @@
 // ---- 2. Tabla Estelar ----
 // Palanca izquierda: moverte hacia donde quieras respecto a tu mirada. Gatillo: volar directo a donde apunta la mano.
 // Palanca derecha arriba o abajo: altura. Agarre: bajarse. Las paredes se suben solas y las cornisas se rodean.
-function bajarTabla(){const T=tabla;T.t=0;if(T.a){T.a.obj.visible=true;T.a=null;}vuelta=null;if(T.o&&T.o.visible){T.o.visible=false;if(T.es)T.es.vivo=false;T.es=null;onda(T.o.position,'#39d5ff',1.6);son('suelta');vel.multiplyScalar(.75);vel.y=Math.max(vel.y,2.5);}}
+function bajarTabla(){const T=tabla;T.t=0;if(T.a){esperar('tabla',NUEVO.tabla.cd);T.a.obj.visible=true;T.a=null;}vuelta=null;if(T.o&&T.o.visible){T.o.visible=false;if(T.es)T.es.vivo=false;T.es=null;onda(T.o.position,'#39d5ff',1.6);son('suelta');vel.multiplyScalar(.75);vel.y=Math.max(vel.y,2.5);}}
 function subirTabla(m,a){const T=tabla;T.t=DUR_TABLA;T.m=m;T.a=a;T.vistos.clear();T.h=.45;T.sol=false;T.d=new V(0,0,-1).applyAxisAngle(ARRIBA,giroCuerpo());T.v=vel.clone().multiplyScalar(.6);T.al=0;T.inc=0;vuelta=null;son('tabla');manos.forEach(o=>{o.ancla=null;soltarRed(o);pulso(o,.5,90);});onda(cabeza().setY(cabeza().y-1.3),'#39d5ff',2.4);avisar('Palanca izquierda: moverte · Gatillo: volar a donde apuntas');}
 const palanca=(l,e)=>{const m=manos.find(q=>q.lado===l),v=m?.pad?.axes[e]||0;return Math.abs(v)<.14?0:(Math.abs(v)-.14)/.86*Math.sign(v);};
 function pasoTabla(dt){
@@ -41,11 +41,11 @@ function pasoTambor(m,a,dt){
   const cerca=p.distanceTo(cp)<.2;if(cerca&&v.dot(n)<-.9&&!a.dentro){a.dentro=true;golpeTambor(m,o,a,cp,cer<.17);}else if(!cerca||v.dot(n)>.1)a.dentro=false;
 }
 function golpeTambor(m,o,a,p,bien){
-  a.racha=bien?a.racha+1:0;const n=bien?Math.min(20,8+a.racha*3):4,r=9;son('tambor',null,bien?1:.7,bien?1:.88);if(bien)son('tambor_bien',null,.6,1+Math.min(4,a.racha)*.06);pulso(o,bien?1:.5,bien?90:40);pulso(m,.5,50);onda(p,bien?'#8dffb0':'#9aa4b8',bien?2.6:.9);
+  a.racha=bien?a.racha+1:0;const n=bien?Math.min(12,5+a.racha*2):3,r=9;son('tambor',null,bien?1:.7,bien?1:.88);if(bien)son('tambor_bien',null,.6,1+Math.min(4,a.racha)*.06);pulso(o,bien?1:.5,bien?90:40);pulso(m,.5,50);onda(p,bien?'#8dffb0':'#9aa4b8',bien?2.6:.9);
   for(let i=0;i<(bien?10:3);i++)fx({tp:i%3?0:3,p:p.clone().add(alAzar(.15)),c:i%2?'#8dffb0':'#fff2b0',s:.1,vida:.9,vel:alAzar(1.2).add(new V(0,1.3,0))});
   if(vida<250){curar(n);flotar(p.clone().add(new V(0,.25,0)),'+'+n,'#8dffb0',.25,.8);}enviar({t:'cu',p:A2(cabeza()),r,n});
   if(bien&&a.racha%4===0){const c=cabeza().setY(cabeza().y-.7);onda(c,'#ffe27a',6);son('onda',c);empujarBots(c,6,11);golpeBase(c,5,14,new Set(),false,0);flotar(p.clone().add(new V(0,.45,0)),'¡Ritmo x'+a.racha+'!','#ffe27a',.35,1);}
-  gastarUso(m,a);avisar((bien?'¡A ritmo! ':'Fuera de ritmo. ')+'Quedan '+a.cargas);
+  gastarUso(m,a,(usosDe(a)-1)%6===0?15:undefined);if(a.cargas>0)avisar((bien?'¡A ritmo! ':'Fuera de ritmo. ')+'Quedan '+a.cargas+(a.cargas%6===0?'\nDescansa 15 s':''));
 }
 // ---- 4. Imán Caótico ----
 function marcarIman(o,d){
@@ -109,18 +109,19 @@ function pasoResortera(m,a,dt){
 const quitarHilos=a=>{if(a.hilos){a.hilos.forEach(t=>t.visible=false);a.bola.visible=false;a.estira=null;a.cg=0;}};
 function lanzarGoma(m,a,dir,k){const o=a.obj.position.clone().add(new V(0,.2,0).applyQuaternion(a.obj.quaternion)),v=dir.clone().multiplyScalar(12+k*24);gastarUso(m,a);son('goma_lanza');pulso(m,.8,70);capa.t>0&&sorpresa(9);volarGoma(o,v,true);envObj('goma',{p:A2(o),d:A2(v)});}
 function volarGoma(pos,v,mia){
+  const de=mia?miId:R?.id;
   const o=new THREE.Mesh(new THREE.SphereGeometry(.12,18,14),fis('#ff9ae8',0,.12,.25));o.position.copy(pos);scene.add(o);const es=crearEstela('#ff9ae8',.09,()=>pos,18,.3);
   objHab.push({t:4,paso(t,dt){v.y-=9*dt;const l=v.length()*dt,d=v.clone().normalize(),w=rayar(pos,d,l+.12),s=1+Math.sin(t*30)*.12;o.scale.set(s,2-s,s);
     if(mia){const b=botsE().find(b=>centroBot(b).distanceTo(pos)<.95);if(b){this.t=0;herirBot(b,14);b.goma=2.4;b.congelado=2.4;b.vel.y=9;son('goma_rebota',pos);onda(pos,'#ff9ae8',1.8);flotar(pos.clone().add(new V(0,1.2,0)),'¡Boing!','#ff9ae8',.45,1);return;}
       const r=rivales().find(r=>pechoR(r).distanceTo(pos)<.85);if(r){this.t=0;conR(r,()=>golpear(14,d.clone().multiplyScalar(4).setY(12)));son('goma_rebota',pos);onda(pos,'#ff9ae8',1.8);return;}}
-    if(w){this.t=0;const c=w.caja,q=w.point;let mj=1e9;const n=new V(0,1,0);for(const e of ['x','y','z'])for(const [li,sg] of [[c.min[e],-1],[c.max[e],1]]){const k=Math.abs(q[e]-li);if(k<mj&&d[e]*sg<0){mj=k;n.set(0,0,0)[e]=sg;}}crearGoma(q,n);return;}
+    if(w){this.t=0;const c=w.caja,q=w.point;let mj=1e9;const n=new V(0,1,0);for(const e of ['x','y','z'])for(const [li,sg] of [[c.min[e],-1],[c.max[e],1]]){const k=Math.abs(q[e]-li);if(k<mj&&d[e]*sg<0){mj=k;n.set(0,0,0)[e]=sg;}}crearGoma(q,n,de);return;}
     pos.addScaledVector(v,dt);o.position.copy(pos);},fin(){scene.remove(o);es.vivo=false;}});
 }
 const matGoma=()=>new THREE.ShaderMaterial({uniforms:{uT,k:{value:0},g:{value:0}},...PREM,side:THREE.DoubleSide,vertexShader:'varying vec2 u;varying vec3 vW,vN;uniform float uT,g;void main(){u=position.xz;vec3 p=position;float r=length(u);p.y=(1.-r*r)*(.16+g*.12*sin(uT*26.))+.02;vN=normalize(normalMatrix*vec3(u.x*.5,1.,u.y*.5));vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:`uniform float uT,k,g;varying vec2 u;varying vec3 vW,vN;void main(){float r=length(u),an=atan(u.y,u.x),b=.86+.09*sin(an*5.+1.)+.05*sin(an*9.);if(r>b*k)discard;float e=smoothstep(b*k,b*k-.12,r),an2=smoothstep(.06,.0,abs(fract(r*3.-uT*.5)-.5));vec3 c=mix(vec3(1.,.38,.78),vec3(1.,.72,.93),an2*.5+g*.4);vec3 v=normalize(cameraPosition-vW);float s=pow(max(0.,dot(reflect(-v,vec3(0.,1.,0.)),normalize(vec3(.4,.8,.3)))),24.);c=c*(.45+.55*e)+s*.7;gl_FragColor=vec4(c*.9,.9);}`});
 const geoGoma=new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2);{const p=[],n=[];for(let i=0;i<8;i++)for(let j=0;j<32;j++){const P=(a,b)=>[Math.cos(b*.19635)*a/8,0,Math.sin(b*.19635)*a/8];p.push(...P(i,j),...P(i+1,j+1),...P(i+1,j),...P(i,j),...P(i,j+1),...P(i+1,j+1));}for(let i=0;i<p.length/3;i++)n.push(0,1,0);geoGoma.setIndex(null);geoGoma.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geoGoma.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));geoGoma.deleteAttribute('uv');}
-function crearGoma(p,n){
-  if(gomas.length>=12)gomas[0].h.t=0;const m=matGoma(),o=new THREE.Mesh(geoGoma,m),q={p:p.clone().addScaledVector(n,.04),n:n.clone(),r:2.3,b:0};o.position.copy(q.p);o.quaternion.setFromUnitVectors(ARRIBA,n);o.scale.set(q.r,1,q.r);o.renderOrder=2;scene.add(o);son('goma_rebota',p,.8,.8);for(let i=0;i<8;i++)fx({tp:0,p,c:'#ff9ae8',s:.14,vida:.5,vel:alAzar(4).add(n.clone().multiplyScalar(3)),g:8});
+function crearGoma(p,n,de){ // de: quién la lanzó. Cada persona mantiene tres a la vez
+  if(de!==undefined){const l=gomas.filter(q=>q.de===de&&q.h.t>0);if(l.length>=3)l[0].h.t=Math.min(l[0].h.t,.01);}if(gomas.length>=18)gomas[0].h.t=0;const m=matGoma(),o=new THREE.Mesh(geoGoma,m),q={p:p.clone().addScaledVector(n,.04),n:n.clone(),r:2.3,b:0,de};o.position.copy(q.p);o.quaternion.setFromUnitVectors(ARRIBA,n);o.scale.set(q.r,1,q.r);o.renderOrder=2;scene.add(o);son('goma_rebota',p,.8,.8);for(let i=0;i<8;i++)fx({tp:0,p,c:'#ff9ae8',s:.14,vida:.5,vel:alAzar(4).add(n.clone().multiplyScalar(3)),g:8});
   q.h={t:20,paso(t,dt){q.b=Math.max(0,q.b-dt*1.6);m.uniforms.g.value=q.b;m.uniforms.k.value=Math.min(1,(20-t)*5,t*2);},fin(){scene.remove(o);m.dispose();gomas.splice(gomas.indexOf(q),1);}};gomas.push(q);objHab.push(q.h);return q;
 }
 function rebotar(q,p){q.b=1;son('goma_rebota',p);fx({tp:12,p,c:'#ff9ae8',s:.5,s1:2.2,vida:.3,rot:0});}
@@ -134,8 +135,8 @@ function pasoGomas(dt){
 }
 // ---- Cada cuadro ----
 function pasoNuevos(dt){
-  for(const a of armas){if(!NUEVO[a.tipo])continue;const m=a.dueno;
-    if(a.agota>0&&(a.agota-=dt)<=0&&a.cargas<=0&&!(a.tipo==='tabla'&&tabla.t>0)){quitarHilos(a);agotar(a);continue;}if(a.agota<=0&&a.cargas<=0&&!a.puesto&&!a.agotado){if(a.tipo==='tabla'&&tabla.t>0)continue;a.agota=.1;}
+  pasoLimites(dt);for(const a of armas){if(!NUEVO[a.tipo])continue;const m=a.dueno;
+    if(a.agota>0&&(a.agota-=dt)<=0&&a.cargas<=0&&!(a.tipo==='tabla'&&tabla.t>0)){quitarHilos(a);agotar(a);continue;}if(!(a.agota>0)&&!(a.vuelveT>0)&&a.cargas<=0&&!a.puesto&&!a.agotado){if(a.tipo==='tabla'&&tabla.t>0)continue;a.agota=.1;}
     if(a.rueda){pasoDado(a,dt);continue;}
     if(a.tipo==='tambor'&&m)pasoTambor(m,a,dt);if(a.tipo==='resortera'){m?pasoResortera(m,a,dt):quitarHilos(a);}
     if(a.papel){a.papel.userData.t+=dt;const k=Math.min(1,a.papel.userData.t*2.2);a.papel.position.set(0,.02+k*.075,.035);a.papel.rotation.x=-.25*k;}
@@ -149,7 +150,7 @@ function pasoNuevos(dt){
   for(let i=frutasX.length-1;i>=0;i--){const f=frutasX[i];f.vida-=dt;if(f.vuela){f.vuela.y-=9.8*dt;f.obj.position.addScaledVector(f.vuela,dt);const n=chocar(f.obj.position,.16);if(n&&n.y>.5&&f.vuela.y<0){if(f.vuela.y>-1.5){f.vuela=null;f.obj.position.y+=.55;}else{f.vuela.y*=-.45;f.vuela.x*=.6;f.vuela.z*=.6;}}else if(n){f.vuela.x*=-.4;f.vuela.z*=-.4;}}if(f.vida<0||!f.obj.visible){scene.remove(f.obj);frutas.splice(frutas.indexOf(f),1);frutasX.splice(i,1);}}
 }
 function limpiarNuevos(){for(const q of [...ingenios])if(q.extra)quitarIngenio(q);for(const a of armas)a.ascua=0;capa.t=0;tabla.t=0;lunaT=reboteT=0;for(const f of frutasX)scene.remove(f.obj);for(const f of frutasX)frutas.splice(frutas.indexOf(f),1);frutasX.length=0;
-  for(let i=armas.length-1;i>=0;i--){const a=armas[i];quitarHilos(a);soltarFoto(a);a.uno=a.rueda=null;quitarPolos(a);a.cargas=NUEVO[a.tipo]?.usos;a.agota=0;a.espera=0;if(a.extra){scene.remove(a.obj);a.obj.traverse(o=>o.geometry?.dispose());if(a.hilos){a.hilos.forEach(t=>scene.remove(t));scene.remove(a.bola);}armas.splice(i,1);}}}
+  for(let i=armas.length-1;i>=0;i--){const a=armas[i];quitarHilos(a);soltarFoto(a);a.uno=a.rueda=null;quitarPolos(a);a.cargas=NUEVO[a.tipo]?.usos;a.vu=undefined;a.agota=a.vuelveT=a.sinB=0;a.espera=0;if(a.extra){scene.remove(a.obj);a.obj.traverse(o=>o.geometry?.dispose());if(a.hilos){a.hilos.forEach(t=>scene.remove(t));scene.remove(a.bola);}armas.splice(i,1);}}}
 // Lo que se coloca en el Sandbox lleva nombre propio: así la copia de un auto puesto por alguien es el mismo auto para todos
 const grupoRed=D=>{if(D.h){const i=OBJ.findIndex(g=>g.h===D.h);if(i>=0)D.i=i;}};
 // Lo que hacen los demás con estos objetos
@@ -368,7 +369,7 @@ const disco={tiene:false,usos:0,color:0,est:'espalda',m:mallaDisco(),pos:new V()
 const colorDisco=()=>NEON[disco.color];
 function nuevoDisco(c=Math.random()<.5?0:1){if(disco.tiene)disco.usos=3;disco.color=c;disco.m.pintar(colorDisco());guardarDisco();}
 // Al gastar los tres lanzamientos se deshace: hay que buscar otro
-function gastarDisco(m){disco.tiene=false;disco.usos=0;disco.m.g.visible=false;const p=m?posMano(m):cabeza();for(let i=0;i<14;i++)fx({tp:i%3?11:1,p,c:i%4?colorDisco():'#ffffff',s:.14,vida:.5,vel:alAzar(3),g:3});avisar('Disco agotado: busca otro en la ciudad');marcador();}
+function gastarDisco(m){disco.tiene=false;disco.usos=0;disco.m.g.visible=false;const p=m?posMano(m):cabeza();for(let i=0;i<14;i++)fx({tp:i%3?11:1,p,c:i%4?colorDisco():'#ffffff',s:.14,vida:.5,vel:alAzar(3),g:3});avisar(sandbox?'Disco agotado: vuelve en 10 s':'Disco agotado: busca otro en la ciudad');if(sandbox)luego(VUELVE,()=>{if(sandbox&&!disco.tiene){disco.tiene=true;disco.usos=3;guardarDisco();avisar('Disco de luz: de nuevo en tu espalda');marcador();}});marcador();}
 function guardarDisco(){disco.est='espalda';if(disco.mano)disco.mano.disco=false;disco.mano=null;if(disco.estela)disco.estela.vivo=false;disco.estela=null;disco.el=null;}
 const enEspalda=p=>{const r=p.clone().sub(cabeza()).applyAxisAngle(ARRIBA,-giroCuerpo());return r.z>.03&&r.y>-.45&&r.y<.4&&Math.abs(r.x)<.5;};
 function tomarDisco(m,fijo){
@@ -424,7 +425,7 @@ function pasoDisco(dt){
     D.pos.copy(seg.end);
     const g2=boton(m,1);if(g2&&!m.gDisco&&l>.5&&l<14)D.prep=relojJuego;m.gDisco=g2; // cerrar la mano justo antes: atrapada perfecta
     if(l<.55||D.t2>4){
-      const pf=relojJuego-(D.prep||-9)<.4,libre=!m.arma&&!m.poder&&!m.red;guardarDisco();D.perf=pf;pulso(m,pf?1:.7,pf?130:70);son('disco_vuelve',null,1,pf?1.2:1);
+      const pf=relojJuego-(D.prep||-9)<.4,libre=!m.arma&&!m.poder&&!m.red;guardarDisco();esperar('disco',1);D.perf=pf;pulso(m,pf?1:.7,pf?130:70);son('disco_vuelve',null,1,pf?1.2:1);
       if(pf){avisar('¡Atrapada perfecta! El próximo lanzamiento pega más');flotar(posMano(m).add(new V(0,.25,0)),'¡Perfecta!',c,.3,1);chispas(posMano(m),c,16,3,.05,0);}
       if(boton(m,1)&&libre&&D.usos>0){tomarDisco(m);avisar(pf?'¡Atrapada perfecta! Lánzalo otra vez':'Disco en la mano');}
       else if(D.usos<=0)gastarDisco(m);
@@ -448,12 +449,14 @@ function impactoDisco(q,p,dir,vuelta){
 }
 // Controles del disco en la mano
 function usarDisco(m,gatillo,agarre){
+  if(gatillo&&!m.antes&&falta('disco')>0){son('seco');pulso(m,.2,20);return;}
   if(gatillo&&!m.antes){const o=posMano(m);lanzarDisco(m,m.apunte?m.apunte.clone().sub(o).normalize():apunta(m),30);return;}
   if(m.discoFijo){if(agarre)m.discoFijo=false;return;}
   if(agarre)return;
   const v=m.velH.reduce((a,b)=>b.length()>a.length()?b:a,new V()),r=v.length();
   if(r<1.7){guardarDisco();son('guarda');pulso(m,.3,30);return;} // soltarlo sin impulso lo devuelve a la espalda
   const d=v.normalize(),ap=m.apunte?m.apunte.clone().sub(posMano(m)).normalize():apunta(m);if(d.angleTo(ap)<.9)d.lerp(ap,.45).normalize(); // respeta tu gesto, con una ayuda leve
+  if(falta('disco')>0){guardarDisco();son('seco');return;}
   disco.pos.copy(posMano(m));afinar(d,conf.asist?.2:.05,.6);lanzarDisco(m,d,17+r*2.6);
 }
 function discoRival(dt){
