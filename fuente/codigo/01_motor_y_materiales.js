@@ -146,7 +146,7 @@ const DSOL=new V(.52,.70,.34).normalize();
 const vec4s=n=>Array.from({length:n},()=>new THREE.Vector4()),vec3s=n=>Array.from({length:n},()=>new THREE.Vector3());
 const U={uT,uMat,uTin,uA:{value:vec4s(NT*2)},uB:{value:vec4s(NT*2)},uC:{value:vec4s(NT*2)},uSol:{value:vec3s(2)},uCs:{value:vec3s(2)},uCi:{value:vec3s(2)},uBri:{value:vec3s(2)},uW:{value:vec4s(2)},uW2:{value:vec4s(2)},
   uFr:{value:new THREE.Vector4(0,0,0,0)},uD:{value:DSOL},uEa:{value:null},uEb:{value:null},uCa:{value:null},uCb:{value:null},uSm:{value:null},uSmM:{value:new THREE.Matrix4()},uLp:{value:vec4s(4)},uLc:{value:vec3s(4)},uSup:{value:null},uSu2:{value:null},uOsc:{value:0},uModo:{value:-1},uCf:{value:new THREE.Vector3(1,1,1)},uAv:{value:new THREE.Vector4(0,1,0,0)},uLate:{value:0},uMar:{value:1},
-  mSol:{value:vec3s(2)},mCs:{value:vec3s(2)},mCi:{value:vec3s(2)},mFa:{value:vec3s(2)},mNu:{value:new THREE.Vector2()},mSm:{value:null},mSmM:{value:new THREE.Matrix4()},uPl:{value:null},mC:{value:null},mD:{value:null}};
+  mSol:{value:vec3s(2)},mCs:{value:vec3s(2)},mCi:{value:vec3s(2)},mFa:{value:vec3s(2)},mNu:{value:new THREE.Vector2()},mSm:{value:null},mSmM:{value:new THREE.Matrix4()},uPl:{value:null},mC:{value:null},mD:{value:null},uAuC:{value:null},uAuD:{value:null}};
 // Universos con la dirección nueva: luna o sol, cielo, rebote del piso y farolas. Los demás conservan su luz
 const LUZM={0:{sol:[1.25,1.42,1.95],cs:[.215,.240,.400],ci:[.215,.150,.185],fa:[39,26,14.4]},6:{sol:[1.55,1.60,1.05],cs:[.215,.350,.340],ci:[.130,.185,.110],fa:[28.5,21,12]}};const ranuras=[0,0];
 function marcarNuevas(){U.mNu.value.set(CIU.listo&&LUZM[ranuras[0]]?1:0,CIU.listo&&LUZM[ranuras[1]]?1:0);}
@@ -711,6 +711,9 @@ const matCiudad=matC({}),matCurvo=matC({RED:1}),matCaida=matC({CAIDA:1}),matBara
 // ---------- Material para personajes, armas y objetos ----------
 // fis(color, metal, rugosidad, brillo): metal real que refleja el universo en el que estás
 const VFIS=`uniform vec3 uCol;varying vec3 vP,vN,vC,vF,vO;
+#if defined(AUTO)||defined(MUEBLE)
+varying vec2 vU;
+#endif
 #ifdef SOLO
 uniform vec4 uFr,uW[2];uniform float uT,uModo;
 #endif
@@ -741,7 +744,9 @@ void main(){vec4 p=vec4(position,1.);vec3 n=normal;vC=uCol;
 #ifdef USE_INSTANCING
   p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
 #endif
-#ifdef USE_INSTANCING_COLOR
+#ifdef MUEBLE
+  if(abs(aFis.z-instanceColor.r)>.5)p=vec4(0.,-99.,0.,1.);
+#elif defined(USE_INSTANCING_COLOR)
   vC*=instanceColor;
 #endif
 #ifdef FIJO
@@ -749,6 +754,9 @@ void main(){vec4 p=vec4(position,1.);vec3 n=normal;vC=uCol;
 #else
   vF=aFis;
 #endif
+  #if defined(AUTO)||defined(MUEBLE)
+  vU=uv;
+  #endif
   vO=position;vec4 w=modelMatrix*p;
 #ifdef SOLO
   #if MOV==0
@@ -757,6 +765,10 @@ void main(){vec4 p=vec4(position,1.);vec3 n=normal;vC=uCol;
 #endif
   vP=w.xyz;vN=mat3(modelMatrix)*n;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FFIS=LUZ+`varying vec3 vP,vN,vC,vF,vO;uniform float uGolpe;
+#if defined(AUTO)||defined(MUEBLE)
+varying vec2 vU;uniform sampler2D uAuC,uAuD;
+vec3 relieve(vec3 n,vec2 r){vec3 dp=dFdx(vP),dq=dFdy(vP);vec2 a=dFdx(vU),b=dFdy(vU);float s=a.x*b.y-a.y*b.x<0.?-1.:1.;return normalize(n+normalize(dp*b.y-dq*a.y+1e-9)*s*r.x+normalize(dq*a.x-dp*b.x+1e-9)*s*r.y);}
+#endif
 void main(){vec3 v=cameraPosition-vP;float ds=length(v);v/=ds;int m=ranura(vP);float es=uW[m].x;
   vec3 N=normalize(vN);
   #ifdef PLANO
@@ -775,20 +787,26 @@ void main(){vec3 v=cameraPosition-vP;float ds=length(v);v/=ds;int m=ranura(vP);f
   if(cp==13.){col=mix(col,col*vec3(.70,.60,.52),smoothstep(.55,.85,t.w)*.40);ru=max(ru,.27);}
   if(cp==13.||cp==20.){float de=smoothstep(.25,.75,cu+(t.w-.5)*.35);col=mix(col,mix(vec3(.30),col*1.9+.02,me),de*.42);ru=mix(ru,.34,de*.5);} // los cantos se gastan
   vec3 tx=normalize(abs(N.y)<.9?cross(N,vec3(0.,1.,0.)):vec3(1.,0.,0.)),ty=cross(N,tx);vec2 rl=((t.xy-.5)*(cp==18.?.9:cp==1.||cp==14.||cp==6.||cp==17.?1.7:.8)+(d2.xy-.5)*.5)*(1.-smoothstep(4.,16.,ds))*(1.-lu);N=normalize(N+tx*rl.x+ty*rl.y);
+  float oc=1.;
   #ifdef AUTO
-  vec3 Ng=normalize(vN);if(dot(Ng,v)<0.)Ng=-Ng;float po=smoothstep(.62,.20,vO.y+(gd.z-.5)*.5)*.75+smoothstep(.45,.8,gd.z)*.12*max(Ng.y,0.);col=aLin(vC);col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.78)*.42;col=mix(col,vec3(.10,.085,.068),po);ru=mix(.36,.88,po);me=0.;N=normalize(mix(Ng,N,.12+.5*po));
+  // pintura mate con su textura: juntas, vidrios, faros y polvo. Alfa: 1 pintura, medio vidrio, 0 plástico
+  vec3 Ng=normalize(vN);if(dot(Ng,v)<0.)Ng=-Ng;vec4 ac=texture(uAuC,vU),ad=texture(uAuD,vU);float pn=smoothstep(.60,.90,ac.a),vd=smoothstep(.40,.47,ac.a)*(1.-smoothstep(.53,.60,ac.a));col=aLin(vC);col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.72)*.40;
+  col=mix(ac.rgb*ac.rgb*(1.-.92*smoothstep(.04,.14,ac.a)*(1.-vd)),col*ac.rgb*ac.rgb*2.,pn);ru=ad.z;me=0.;oc=ad.w;em=vec3(0.);N=relieve(Ng,(ad.xy*2.-1.)*(1.-smoothstep(9.,22.,ds)));
+  #endif
+  #ifdef MUEBLE
+  {vec3 Ng=normalize(vN);if(dot(Ng,v)<0.)Ng=-Ng;vec4 ac=texture(uAuC,vU),ad=texture(uAuD,vU);col=ac.rgb*ac.rgb*1.12;me=ac.a*.55;ru=max(ad.z,.34);oc=ad.w;em=vec3(0.);N=relieve(Ng,(ad.xy*2.-1.)*(1.-smoothstep(8.,20.,ds)));}
   #endif
   vec3 c;float nv=max(dot(N,v),0.);
   if(es==5.){float l=max(dot(N,uD),0.),k=step(.15,l)*.45+step(.6,l)*.35;c=col*(uCs[m]*1.05+uSol[m]*k*.8);c*=smoothstep(.16,.24,nv);}
-  else{c=iluminar(col,N,vP,v,ru,me,.42+.58*smoothstep(-1.,1.,N.y),m);if(es==4.)c+=uBri[m]*pow(1.-nv,3.)*.8;else c+=(uCs[m]+uSol[m]*.12)*pow(1.-nv,4.)*.085*(1.-ru*.6);}
+  else{c=iluminar(col,N,vP,v,ru,me,(.42+.58*smoothstep(-1.,1.,N.y))*oc,m);if(es==4.)c+=uBri[m]*pow(1.-nv,3.)*.8;else c+=(uCs[m]+uSol[m]*.12)*pow(1.-nv,4.)*.085*(1.-ru*.6);}
   c+=(col*.09+vec3(.010,.011,.014))*smoothstep(.07,.0,dot(c,vec3(.33)))*(.55+.45*nv); // nada queda negro del todo: a la sombra se sigue viendo su forma
   #ifdef AUTO
-  if(es!=5.)c+=max(entorno(reflect(-v,Ng),1.,m)*1.1,mCs[m]*.35)*(.050+.75*pow(1.-max(dot(Ng,v),0.),5.))*(1.-po);
+  if(es!=5.)c+=max(entorno(reflect(-v,N),mix(1.6,.3,vd),m)*1.1,mCs[m]*.35)*(mix(.032,.10,vd)+mix(.34,.80,vd)*pow(1.-max(dot(N,v),0.),5.))*oc*max(pn,vd); // barniz fino; el vidrio refleja más
   #endif
   c+=em+uGolpe*vec3(1.,.5,.4);c=tono(niebla(c,vP,v,ds,m));gl_FragColor=vec4(c,1.);}`;
 const uGolpe0={value:0};
 function fis(c,metal=0,rug=.6,brillo=0,op={}){
-  const col=new THREE.Color(c),f=[metal+10*(op.capa||0),rug,brillo],m=new THREE.ShaderMaterial({uniforms:{...U,uCol:{value:col},uFis:{value:new THREE.Vector3(...f)},uGolpe:op.golpe||uGolpe0},defines:{...DEFS,LUZ2:1,FIJO:1,...(op.plano?{PLANO:1}:{}),...(op.solo?{SOLO:op.solo.toFixed(1),MOV:op.mov||0,PASO:(op.paso||3).toFixed(2),PIE:(op.pie||1).toFixed(2),...(op.rad?{RAD:op.rad.toFixed(1)}:{})}:{})},vertexShader:VFIS,fragmentShader:FFIS,side:op.doble?THREE.DoubleSide:THREE.FrontSide,vertexColors:!!op.vc});
+  const col=new THREE.Color(c),f=[metal+10*(op.capa||0),rug,brillo],m=new THREE.ShaderMaterial({uniforms:{...U,uCol:{value:col},uFis:{value:new THREE.Vector3(...f)},uGolpe:op.golpe||uGolpe0},defines:{...DEFS,LUZ2:1,FIJO:1,...(op.plano?{PLANO:1}:{}),...(op.auto?{AUTO:1}:{}),...(op.mueble?{MUEBLE:1}:{}),...(op.solo?{SOLO:op.solo.toFixed(1),MOV:op.mov||0,PASO:(op.paso||3).toFixed(2),PIE:(op.pie||1).toFixed(2),...(op.rad?{RAD:op.rad.toFixed(1)}:{})}:{})},vertexShader:VFIS,fragmentShader:FFIS,side:op.doble?THREE.DoubleSide:THREE.FrontSide,vertexColors:!!op.vc});
   if(op.lote){delete m.defines.FIJO;}m.color=col;m.fis=f;m.clone=()=>fis(col.getHex(),metal,rug,brillo,op);return m;
 }
 
@@ -1141,13 +1159,13 @@ class Ficha{constructor(){this.n=0;this.a=new Float32Array(RG*16);}
     a[i]=(o.min.x+o.max.x)/2;a[i+1]=(y0+y1)/2;a[i+2]=(o.min.z+o.max.z)/2;a[i+3]=o.max.x-o.min.x;a[i+4]=y1-y0;a[i+5]=o.max.z-o.min.z;a[i+6]=colorTmp.r;a[i+7]=colorTmp.g;a[i+8]=colorTmp.b;
     a[i+9]=tipo;a[i+10]=est;a[i+11]=canto;a[i+12]=q-Math.floor(q);a[i+13]=c[0];a[i+14]=c[1];a[i+15]=c[2];a[i+16]=t[0];a[i+17]=t[1];a[i+18]=t[2];a[i+19]=o.red?o.red.r:0;a[i+20]=o.red?o.red.m+(o.red.ch?16:0):0;}
 }
-const CLASES=['arbT','arbH','caja','deco','piso','baja','curvo','menudo','copa','mata','baranda','rz','rx'];
+const CLASES=['arbT','arbH','mueC','mueR','caja','deco','piso','baja','curvo','menudo','copa','mata','baranda','rz','rx'];
 function pintarSector(s){
   s.sucio=false;sombraSucia=CIU.plano.sucio=true;reparto.solido=reparto.hoja=true;const f=s.f;for(const k of CLASES)(f[k]||(f[k]=new Ficha())).n=0;
-  const sanos=new Map();s.arboles=[];
+  const sanos=new Map();s.arboles=[];s.muebles=[];
   const una=(o,deco)=>{
     if(o.oculto||deco&&!o.v)return;if(o.tipo===undefined)o.tipo=o.luz?6:tipoDe(o.color);const t=o.tipo,a=o.min.y,b=o.max.y;
-    if(o.grupo&&CIU.arbol){const k=CIU.arbol(o,o.grupo,s,sanos);if(k)return f[k].pon(o,t,0,0,a,b);}
+    if(o.grupo&&CIU.arbol){const k=CIU.arbol(o,o.grupo,s,sanos);if(k)return f[k].pon(o,t,0,0,a,b);const q=CIU.mueble?.(o,o.grupo,s,sanos);if(q)return f[q].pon(o,t,0,0,a,b);}
     if(o.rueda)return f[ejeX(o)?'rx':'rz'].pon(o,t,0,0,a,b);
     if(o.esf)return f[grande(o)>=1.3?'copa':'mata'].pon(o,t,0,0,a,b);
     if(o.baranda)return f.baranda.pon(o,t,0,1,a,b);
@@ -1186,7 +1204,7 @@ const matArbolV=matC({LOTE:1,HOJAS:1,FACH:0,PASO:1},THREE.DoubleSide),matTodoC=m
 }
 const LSOMBRA=['s0','s1','s2'],LSOLIDO=Object.keys(lotes).filter(k=>!/^[hsa]\d/.test(k)),LHOJA=['h0','h1','h2','h3','a0','a1','a2','a3'];
 function lotesSombra(si,cual){
-  if(si){for(const k of LSOMBRA)lotes[k].n=0;for(const s of sectores.values()){const f=s.f;if(!f.caja||cual&&!cual(s))continue;echar(lotes.s0,f.caja.a,0,f.caja.n);echar(lotes.s0,f.deco.a,0,f.deco.n);for(const k of ['curvo','piso','baja','arbT'])echar(lotes.s1,f[k].a,0,f[k].n);echar(lotes.s2,f.copa.a,0,f.copa.n);echar(lotes.s2,f.arbH.a,0,f.arbH.n);}}
+  if(si){for(const k of LSOMBRA)lotes[k].n=0;for(const s of sectores.values()){const f=s.f;if(!f.caja||cual&&!cual(s))continue;echar(lotes.s0,f.caja.a,0,f.caja.n);echar(lotes.s0,f.deco.a,0,f.deco.n);echar(lotes.s0,f.mueC.a,0,f.mueC.n);for(const k of ['curvo','piso','baja','arbT','mueR'])echar(lotes.s1,f[k].a,0,f[k].n);echar(lotes.s2,f.copa.a,0,f.copa.n);echar(lotes.s2,f.arbH.a,0,f.arbH.n);}}
   for(const k in lotes){const L=lotes[k],q=LSOMBRA.includes(k);if(si&&q)cerrarLote(L);else L.m.visible=!si&&!q&&L.n>0;if(L.gem&&si)L.gem.visible=false;}
 }
 function repartirSolidos(c){
@@ -1207,7 +1225,7 @@ function repartirHojas(c){
   for(const k of LHOJA)lotes[k].n=0;
   for(const s of sectores.values()){const f=s.f;if(!f.copa)continue;const d=Math.hypot(c.x-s.x,c.z-s.z);
     if(d<112){echar(lotes['h'+(d<16?0:d<46?1:d<72?2:3)],f.copa.a,0,f.copa.n);if(reparto.viejos!==false)echar(lotes['a'+(d<16?0:d<46?1:d<72?2:3)],f.arbH.a,0,f.arbH.n);}if(d<62)echar(lotes['h'+(d<20?0:d<38?1:d<48?2:3)],f.mata.a,0,f.mata.n);}
-  for(const k of LHOJA)cerrarLote(lotes[k]);repartirArboles(c);
+  for(const k of LHOJA)cerrarLote(lotes[k]);repartirArboles(c);CIU.repartirMuebles?.(c);
 }
 function actualizarSectores(){
   pasoAutos(1/72);const c=cabeza(),R=reparto;let max=3;for(const s of sectores.values())if(s.sucio&&max-->0)pintarSector(s);
@@ -1263,7 +1281,7 @@ vec4 enfrente(vec3 P,vec3 r){
   if(abs(z.x)<5.9&&abs(mod(u.x+15.,30.)-15.)>5.2&&t.x<T){T=t.x;dd=vec2(s.x,0.);k=P.z+r.z*t.x;}if(abs(z.y)<5.9&&abs(mod(u.y+15.,30.)-15.)>5.2&&t.y<T){T=t.y;dd=vec2(0.,s.y);k=P.x+r.x*t.y;}
   if(T>40.)return vec4(0.);float h=P.y+r.y*T,H=texture(uPl,(P.xz+r.xz*T+dd*2.+128.)/256.).r*128.;if(H<3.)return vec4(0.);
   float a=smoothstep(H+1.,H-1.,h),q=azar(vec2(floor(k/4.4),dd.x*3.+dd.y*7.)),w=abs(fract(k/4.4)-.5);vec2 c=vec2(k/2.3,(h-4.2)/3.7),f=abs(fract(c)-.5);float on=step(.5,azar(floor(c)+q*9.));
-  vec3 o=h<3.25?vec3(1.,.64,.33)*(.30+.55*smoothstep(.4,3.,h))*smoothstep(.47,.38,w)*smoothstep(.0,.5,h)*(.72+.28*step(.32,abs(fract(h*1.45)-.5)+.25*sin(k*9.))):h<3.95?neon(q)*1.5*smoothstep(.40,.30,w):vec3(.018,.016,.024)+vec3(1.,.64,.34)*.55*on*smoothstep(.34,.24,f.x)*smoothstep(.42,.32,f.y);
+  vec3 o=h<3.25?li2(textureLod(mC,vec3(fract(k/4.4),(clamp(h/3.25,.03,.97)+step(.5,fract(q*7.)))*.5,q<.34?18.:q<.67?22.:23.),2.2).rgb)*1.15*smoothstep(.47,.42,w)*smoothstep(.0,.5,h):h<3.95?neon(q)*1.5*smoothstep(.40,.30,w):vec3(.018,.016,.024)+vec3(1.,.64,.34)*.55*on*smoothstep(.34,.24,f.x)*smoothstep(.42,.32,f.y);
   return vec4(o*a,a);}
 void main(){
   vec3 P=vP,v=cameraPosition-P;float ds=length(v);v/=ds;
