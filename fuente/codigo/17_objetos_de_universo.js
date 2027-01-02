@@ -64,7 +64,7 @@ function pasoIngenios(dt){
   for(const m of manos)if(m.roca){m.roca.position.copy(posMano(m)).addScaledVector(apunta(m),.09);m.roca.rotation.y+=dt;luz(m.roca.position,'#ff7a22',1.4,4);}
   enBurb=null;for(const q of ingenios){if(!q.on)continue;q.cd=Math.max(0,q.cd-dt);if(q.ap<1){q.ap=Math.min(1,q.ap+dt*2);const k=q.ap-1,s=1+2.7*k*k*k+1.7*k*k;basar(q,Math.max(.001,s));}if(q.ve||q.rm||q.roto>0||manos.some(m=>m.ing===q))q.D.paso?.(q,dt,c);}
   if(LIA.o.visible&&(LIA.t-=dt)<0)LIA.o.visible=false;
-  dibujarIngenios();
+  dibujarIngenios();pasoCeden(dt);
 }
 function dibujarIngenios(){
   for(const t in INGENIOS){const D=INGENIOS[t],l=D.l,hay=l.some(q=>q.on&&q.ve);if(!hay&&!D.vivo)continue;D.vivo=hay;
@@ -131,7 +131,9 @@ definir('dron',{copiaY:2.3,n:'Dron de carga',w:0,c:'#ffb04a',ayuda:'cuélgate y 
     else if(m){q.bat-=dt/9;const g=this.pide(q,m,dt),lim=q.p.y>58?-2:0;q.v.lerp(g.setY(g.y+lim),1-Math.exp(-dt*2.6));q.p.addScaledVector(q.v,dt);const n=chocar(q.p,.55);if(n){const w=q.v.dot(n);if(w<0)q.v.addScaledVector(n,-w);}q.asaP.copy(q.p).setY(q.p.y+DRON_Y*q.e);roce(m,.05,14);if(q.bat<.25&&Math.floor(q.bat*40)%4===0)fx({tp:11,p:q.p,c:'#ff5a4a',s:.2,vida:.2});if(q.bat<=0){avisar('El dron se quedó sin batería');soltarIngenio(m);}}
     else{q.bat=Math.min(1,q.bat+dt*.2);if(!q.extra)q.s=(q.s+dt*4.2)%120;const w=q.extra?q.casa.clone().setY(q.casa.y+Math.sin(uT.value+q.f)*.2):this.ruta(q,q.s),d=w.sub(q.p),l=d.length();q.v.lerp(d.multiplyScalar(l>1.5?Math.min(14,l*2)/l:2.4),Math.min(1,dt*3));q.p.addScaledVector(q.v,dt);}
     const h=Math.hypot(q.v.x,q.v.z);if(h>.6){let a=Math.atan2(-q.v.x,-q.v.z)-q.an;a=Math.atan2(Math.sin(a),Math.cos(a));q.an+=a*Math.min(1,dt*4);}
-    q.B.compose(q.p,_qI.setFromEuler(_eI.set(-Math.min(.35,h*.03),q.an+(q.giro||0),0,'YXZ')),_sI.setScalar(q.e*q.ap||.001));q.m.base.copy(q.B);q.obj.position.copy(q.p);if(!Array.isArray(q.m.aspas))q.m.aspas=[0,1,2,3].map(()=>new THREE.Matrix4());[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],i)=>partir(q,a*.52,.14,b*.52,-Math.PI/2,0,0,1,1,1,q.m.aspas[i]));},
+    this.inclina(q,dt);q.B.compose(q.p,_qI.setFromEuler(_eI.set(q.cx.x,q.an+(q.giro||0),q.cz.x,'YXZ')),_sI.setScalar(q.e*q.ap||.001));if(m||q.rm){_pI.set(0,DRON_Y*q.e,0);_sI.copy(_pI).applyQuaternion(_qI);q.B.elements[12]+=_pI.x-_sI.x;q.B.elements[13]+=_pI.y-_sI.y;q.B.elements[14]+=_pI.z-_sI.z;if(m){const e=posMano(m).sub(q.asaP).clampLength(0,1.6);q.B.elements[12]+=e.x;q.B.elements[13]+=e.y;q.B.elements[14]+=e.z;}} /* la barra se dibuja en tu mano, aunque el cuerpo venga un poco atrás */q.m.base.copy(q.B);q.obj.position.copy(q.p);if(!Array.isArray(q.m.aspas))q.m.aspas=[0,1,2,3].map(()=>new THREE.Matrix4());[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],i)=>partir(q,a*.52,.14,b*.52,-Math.PI/2,0,0,1,1,1,q.m.aspas[i]));},
+  // Se inclina hacia donde acelera, como un aparato de hélices, y se endereza con un vaivén corto
+  inclina(q,dt){q.cx??=new Muelle(0,2.2,.5);q.cz??=new Muelle(0,2.2,.5);(q.vl??=q.v.clone()).lerp(q.v,1-Math.exp(-dt*3.5));const c=Math.cos(q.an),s=Math.sin(q.an),ax=q.v.x-q.vl.x,az=q.v.z-q.vl.z,af=-ax*s-az*c,al=ax*c-az*s,vf=-q.v.x*s-q.v.z*c,t=(x,m)=>THREE.MathUtils.clamp(x,-m,m);q.cx.paso(t(-vf*.016-af*.060,.42),dt);q.cz.paso(t(-al*.060,.36),dt);},
   // La mano libre manda: estirada, vuela hacia ahí; junto al pecho, frena y flota
   pide(q,m,dt){const o=manos.find(w=>w!==m),g=new V();if(o?.pad){g.copy(o.grip.position).sub(camera.position);g.y+=.36;const l=g.length(),k=THREE.MathUtils.smoothstep(l,.26,.52);g.multiplyScalar(k*11.5/(l||1)).applyQuaternion(rig.quaternion);}else{g.set(0,0,-6).applyQuaternion(rig.quaternion.clone().multiply(camera.quaternion));g.y=0;}
     if((q.eT=(q.eT||0)-dt)<0){q.eT=.1;q.dv=g.length()>1?this.esquiva(q,g):null;}
@@ -272,7 +274,7 @@ definir('nodo',{n:'Riel de luz',w:4,c:'#4dffd2',ayuda:'toca el nodo y agárrate 
   // En el Sandbox: a la azotea más cercana hacia delante, o un arco libre que te lanza
   libre(q){const d=[[1,0],[0,1],[-1,0],[0,-1]][q.dir],F=new V(d[0],0,d[1]);const T=techosI.filter(t=>{const w=t.clone().sub(q.p),l=Math.hypot(w.x,w.z);return l>8&&l<40&&t.y>q.p.y+6&&t.y<q.p.y+34&&(w.x*F.x+w.z*F.z)/l>.35;}).sort((a,b)=>a.distanceTo(q.p)-b.distanceTo(q.p)).slice(0,14);for(const t of T){const C=this.curva(q.p,t);if(C)return C;}
     return [[1.1,1.9],[7,3.2],[13,6.6],[19,10.4],[24,12.2]].map(([u,y])=>q.p.clone().addScaledVector(F,u).setY(q.p.y+y));},
-  nace(q){q.dir=q.dir??Math.round(((q.an/1.5708)%4+4)%4);q.to=0;q.v0=Array.from({length:46},()=>new THREE.Matrix4());q.m.losas=[];q.v=new V();q.asaP=new V();q.s=q.sp=0;q.sg=1;},
+  nace(q){q.dir=q.dir??Math.round(((q.an/1.5708)%4+4)%4);q.to=0;q.v0=Array.from({length:46},()=>new THREE.Matrix4());q.m.losas=[];q.v=new V();q.asaP=new V();q.s=q.sp=0;q.sg=1;q.hun=new Muelle(0,2.8,.38);q.pe=0;},
   sale(q){this.cierra(q);},cierra(q){for(const m of manos)if(m.ing===q)soltarIngenio(m);q.to=0;q.P=null;q.m.losas=[];},
   en(q,s,o){const u=THREE.MathUtils.clamp(s/q.dl,0,q.P.length-1),i=Math.min(q.P.length-2,Math.floor(u));return o.copy(q.P[i]).lerp(q.P[i+1],u-i);},
   tan(q,s,o){const i=Math.min(q.P.length-2,Math.max(0,Math.floor(s/q.dl)));return o.copy(q.P[i+1]).sub(q.P[i]).normalize();},
@@ -284,7 +286,7 @@ definir('nodo',{n:'Riel de luz',w:4,c:'#4dffd2',ayuda:'toca el nodo y agárrate 
     if(q.to<=0){for(const m of manos)if(m.pad&&posMano(m).distanceTo(q.obj.position)<.38*q.e&&q.cd<=0){this.abre(q,true);pulso(m,.5,70);break;}return;}
     const m=manos.find(o=>o.ing===q);q.to-=dt;if(m)q.to=Math.max(q.to,1);q.k=Math.min(1,q.k+dt*1.7);
     if(m){q.sp=Math.min(18,q.sp+dt*6.5);if(q.sg>0)q.sp=Math.min(q.sp,4+Math.max(0,q.Ln-q.s)*1.8);q.s+=q.sg*q.sp*dt;const fin=q.sg>0?q.s>=q.Ln:q.s<=0;this.en(q,q.s,q.asaP);this.tan(q,q.s,q.v).multiplyScalar(q.sg*q.sp);roce(m,.05+q.sp*.006,12);if(Math.floor(q.s/4)!==q.no0){q.no0=Math.floor(q.s/4);son('nota',q.asaP,.35,.7+q.sp*.035);}fx({tp:11,p:q.asaP,c:'#4dffd2',s:.16,vida:.35,vel:q.v.clone().multiplyScalar(-.2).add(alAzar(1))});if(fin||posMano(m).distanceTo(q.asaP)>3&&q.s>2){q.llega=fin&&q.sg>0;soltarIngenio(m);}}
-    const n=q.v0.length,L=q.Ln/n,N=Math.ceil(n*q.k),ap=q.to<2.6&&!m&&Math.floor(q.to*7)%2;q.m.losas=ap?[]:q.v0.slice(0,N);for(let i=0;i<q.m.losas.length;i++){const s=(i+.5)*L;this.en(q,s,_hR);q.m.losas[i].compose(_hR,_qI.setFromUnitVectors(_zR,this.tan(q,s,_tR)),_sI.set(.10,.10,L*.94));}
+    const n=q.v0.length,L=q.Ln/n,N=Math.ceil(n*q.k),ap=q.to<2.6&&!m&&Math.floor(q.to*7)%2;q.m.losas=ap?[]:q.v0.slice(0,N);if(m){q.pe=q.s;q.hun.paso(.10+q.sp*.002,dt);}else q.hun.paso(0,dt);const hu=q.hun.x;for(let i=0;i<q.m.losas.length;i++){const s=(i+.5)*L;this.en(q,s,_hR);if(Math.abs(hu)>.002){const d=(s-q.pe)/1.5,e=(s-q.pe)/5;_hR.y+=hu*(1-Math.exp(-d*d))*Math.exp(-e*e);} /* cede bajo la mano: a los lados queda más alto, y al soltar vibra */q.m.losas[i].compose(_hR,_qI.setFromUnitVectors(_zR,this.tan(q,s,_tR)),_sI.set(.10,.10,L*.94));}
     if(q.to<=0){son('burbuja_pop',q.p,.6);this.cierra(q);q.cd=3;}},
   abre(q,mio,C){q.to=18;q.k=0;C=q.Ca=C||q.C||this.libre(q);q.P=this.puntos(C);q.dl=0;for(let i=1;i<q.P.length;i++)q.dl+=q.P[i].distanceTo(q.P[i-1]);q.Ln=q.dl;q.dl/=q.P.length-1;usado('nodo');son('revela',q.p);fogonazo(q.obj.position,'#4dffd2',6,12,.4);onda(q.obj.position,'#4dffd2',2.4);if(mio)envI(q,'abre',{c:C.map(v=>A2(v))});},
   golpe(q,imp,mio){if(q.to<=0&&q.cd<=0)this.abre(q,mio);},red(q,d){if(d.a==='abre'&&q.to<=0)this.abre(q,false,d.c&&d.c.map(v=>new V().fromArray(v)));}});
@@ -363,7 +365,7 @@ definir('liana',{copiaY:6.1,n:'Liana columpio',w:6,c:'#8dffb4',ayuda:'agárrala 
       else{const g=Math.max(1.6,q.p.y-q.piso-3.2);if(m.largo>g)m.largo=Math.max(g,m.largo-dt*2.4);else if(m.largo<g*.7&&vel.lengthSq()>49)m.largo=Math.min(g*.7,m.largo+dt*5); /* con mucha velocidad la mano resbala hacia abajo: el arco es amplio y no das la vuelta */ // te recoge un poco para no arrastrar los pies
         if(m.hv){const b=_pI.copy(m.hv).multiplyScalar(-1).setY(0),h=Math.hypot(vel.x,vel.z);if(b.lengthSq()>.25){if(h>.5){const k=(b.x*vel.x+b.z*vel.z)/h;if(k>0&&h<13){const f=1+Math.min(2.2,k)*3.4*dt/h;vel.x*=f;vel.z*=f;}}else vel.addScaledVector(b,dt*3);}}
         if(q.eje){const l=vel.x*q.eje.z-vel.z*q.eje.x,k=l*(1-Math.exp(-dt*1.6));vel.x-=q.eje.z*k;vel.z+=q.eje.x*k;}}} /* a lo largo de la calle: no acabas dando vueltas y llegas a la siguiente; el balanceo crece si mueves el cuerpo a favor */else{me.normalize();q.vb.addScaledVector(me.sub(q.dirV),dt*10).multiplyScalar(Math.exp(-dt*2.2));q.dirV.addScaledVector(q.vb,dt).normalize();}
-    q.obj.position.copy(this.punta(q));_qI.setFromUnitVectors(new V(0,-1,0),q.dirV);q.m.cuerda.compose(q.p,_qI,_sI.set(q.e,q.L*q.e*s*q.ap||.001,q.e));q.m.rama.compose(q.ce,_qI.setFromAxisAngle(YY,q.an),_sI.set(q.la*(q.ap||.001),7*q.e*q.ap||.001,7*q.e*q.ap||.001));
+    q.obj.position.copy(this.punta(q));_qI.setFromUnitVectors(new V(0,-1,0),q.dirV);q.m.cuerda.compose(q.p,_qI,_sI.set(q.e,q.L*q.e*s*q.ap||.001,q.e));{const n=m?vel.lengthSq()/Math.max(3,m.largo||6)/9.8:0;q.ram??=new Muelle(0,2.3,.40);q.ram.paso(m?Math.min(1,.45+n*.35):0,dt);const b=THREE.MathUtils.clamp(q.ram.x,-.35,1.15);q.m.rama.compose(q.ce,_qI.setFromAxisAngle(YY,q.an),_sI.set(q.la*(q.ap||.001),7*q.e*(1-b*.62)*q.ap||.001,7*q.e*q.ap||.001));} // la rama se arquea con tu peso y con la fuerza del balanceo
     if(!m&&q.p.distanceToSquared(cabeza())<400)for(const o of manos){if(!o.pad||o.arma||o.poder||o.red||o.ing||o.disco)continue;const l=this.asa(q,posMano(o));if(l<.52){const z=THREE.MathUtils.clamp(posMano(o).sub(q.p).dot(q.dirV),q.L*q.e*.35,q.L*q.e);LIA.ver(q.p.clone().addScaledVector(q.dirV,z));if(o.lia!==q){o.lia=q;roce(o,.22,30);}}else if(o.lia===q)o.lia=null;}
     if(!m&&Math.random()<.04)fx({tp:0,p:q.obj.position.clone().add(alAzar(.4)),c:'#c8ffd8',s:.06,vida:.9});},
   asa(q,p){const l=THREE.MathUtils.clamp(p.clone().sub(q.p).dot(q.dirV),q.L*q.e*.35,q.L*q.e);return Math.max(0,p.distanceTo(q.p.clone().addScaledVector(q.dirV,l))-.38);}, // se agarra a 0,9 m
@@ -398,3 +400,47 @@ definir('vaina',{n:'Vaina explosiva',w:7,c:'#ff8ae0',ayuda:'revienta al tocarla 
 // Tinta Pop: los golpes se leen como en una historieta
 const GOLPES=['¡POW!','¡ZAS!','¡BAM!','¡CRASH!','¡PUM!'];
 function historieta(p){if(mundo.i!==5)return;const c=['#ffe14f','#ff5a7a','#38b6ff'][Math.floor(Math.random()*3)];fx({tp:15,p,c,s:.5,s1:1.15,vida:.7,rot:Math.random()*6,add:0,imp:1});flotar(p.clone().add(new V(0,.15,0)),GOLPES[Math.floor(Math.random()*5)],c,.55,.8);}
+
+// ===================================================================
+//  COSAS QUE CEDEN · autos con suspensión y toldos de puesto que bajan con el peso. Solo es aspecto: las cajas de choque no se mueven.
+//  Cada visor lo calcula con lo que ve: no viaja nada por la red. Solo se mueve lo que alguien pisa o golpea
+// ===================================================================
+const ceden=new Set(),_cM=new THREE.Matrix4(),_cN=new THREE.Matrix4(),_cP=new V(),_cQ=new THREE.Quaternion(),_cE=new THREE.Euler();
+// y: cuánto baja (m). rx, rz: cabeceo y ladeo (radianes)
+const nuevaCeda=()=>({y:new Muelle(0,3,.40),rx:new Muelle(0,2.7,.40),rz:new Muelle(0,2.7,.40),n:0,cx:0,cz:0,dentro:new Set()});
+// Autos de la calle y puestos, con su tamaño y su giro
+function fichaCeda(g){if(g.ced!==undefined)return g.ced;const B=cajaGrupo(g),a=g.au;if(!a&&g.n!=='Puesto de mercado')return g.ced=null;const S=g.ced=nuevaCeda();S.g=g;S.an=a?.v?-Math.PI/2:0;S.c=B.getCenter(new V()).setY(B.min.y);S.hy=B.max.y-B.min.y;const t=B.getSize(new V());S.hx=(a?.v?t.z:t.x)/2;S.hz=(a?.v?t.x:t.z)/2;S.piso=a?.5:2.2;return S;}
+const enCeda=(S,p,q)=>{const x=p.x-S.c.x,z=p.z-S.c.z,c=Math.cos(S.an),s=Math.sin(S.an);return q.set(x*c-z*s,p.y-S.c.y,x*s+z*c);};
+let puestosC=null,puestosN=-1;
+function cercaCeden(p,r){if(puestosN!==OBJ.length){puestosN=OBJ.length;puestosC=OBJ.filter(g=>g.n==='Puesto de mercado');}const L=[];
+  for(const g of calles.lista){const a=g.au;if(Math.abs(a.x-p.x)<r&&Math.abs(a.z-p.z)<r&&autoEntero(g))L.push(fichaCeda(g));}
+  for(const g of puestosC){const S=fichaCeda(g);if(Math.abs(S.c.x-p.x)<r&&Math.abs(S.c.z-p.z)<r&&!g.partes.some(o=>o.ido||o.v===false))L.push(S);}
+  for(const C of copias)if(C.ced&&C.ced.c.distanceToSquared(p)<r*r*2&&C.ced.recto)L.push(C.ced);return L;}
+// Empujón en un punto: dir en el mundo, k de 0 a 1,5
+function golpeCeda(S,p,dir,k){if(!S)return;k=Math.min(2.2,k);const l=enCeda(S,p,_cP),c=Math.cos(S.an),s=Math.sin(S.an),x=dir.x*c-dir.z*s,z=dir.x*s+dir.z*c,n=Math.hypot(x,z,dir.y)||1;S.y.v-=k*(.22+.35*Math.max(0,-dir.y/n));S.rx.v+=k*(.85*z/n-.40*(l.z/S.hz)*dir.y/n);S.rz.v-=k*(1.25*x/n-.50*(l.x/S.hx)*dir.y/n);ceden.add(S);}
+const sacudirCaja=(b,p,dir,k)=>{const g=b?.grupo;if(b?.copia?.ced)golpeCeda(b.copia.ced,p,dir,k);else if(g&&(g.au&&autoEntero(g)||g.n==='Puesto de mercado'))golpeCeda(fichaCeda(g),p,dir,k);};
+// Las explosiones también los sacuden. golpeBase es de Poderes: se llama igual que siempre y después se mira qué había cerca
+{const antes=golpeBase;golpeBase=function(p,radio,...x){const r=antes(p,radio,...x);if(radio>1)for(const S of cercaCeden(p,radio+2.5)){const d=_cP.copy(S.c).setY(S.c.y+.6).sub(p),l=d.length();if(l<radio+2.4)golpeCeda(S,p,d.clone(),3.2*(1-l/(radio+2.6)));}return r;};}
+const _pie=new V(),yoC={};
+function pisaCeda(quien,x,y,z,vy){
+  for(const S of cercaCeden(_pie.set(x,y,z),3)){const l=enCeda(S,_pie,_cP);if(Math.abs(l.x)>S.hx+.15||Math.abs(l.z)>S.hz+.15||l.y<S.piso||l.y>S.hy+.24)continue;
+    S.n++;S.cx+=l.x/S.hx;S.cz+=l.z/S.hz;S.hoy=relojJuego;ceden.add(S);if(!S.dentro.has(quien)){S.dentro.add(quien);const k=Math.min(1.3,Math.max(0,-vy-1)*.13);S.y.v-=k;S.rx.v+=k*.55*l.z/S.hz;S.rz.v-=k*.75*l.x/S.hx;}}
+}
+function pasoCeden(dt){
+  if(dt<=0)return;for(const S of ceden){S.n=S.cx=S.cz=0;}
+  const c=cabeza();yoC.vy=enSuelo>0?yoC.vy*.6:Math.min(vel.y,(yoC.vy||0)*.9);if(enSuelo>0)pisaCeda('yo',c.x,c.y-.8,c.z,yoC.vy||0);
+  for(const m of manos){if(m.ancla&&!m.ceA){const v=m.vel,l=v.length();if(l>1.2)for(const S of cercaCeden(m.ancla,3)){const q=enCeda(S,m.ancla,_cP);if(Math.abs(q.x)<S.hx+.2&&Math.abs(q.z)<S.hz+.2&&q.y<S.hy+.2)golpeCeda(S,m.ancla,v,l*.10);}}m.ceA=!!m.ancla;}
+  for(const r of Rs)if(r.meta&&r.ve&&r.an)pisaCeda(r,r.g.position.x,r.g.position.y-.8,r.g.position.z,r.an.v.y);
+  for(const S of ceden){const n=S.n;if(!n)S.dentro.clear();
+    S.y.paso(-.022*Math.min(3,n),dt);S.rx.paso(n?.011*S.cz:0,dt);S.rz.paso(n?-.016*S.cx:0,dt);const t=(m,a)=>{if(Math.abs(m.x)>a){m.x=a*Math.sign(m.x);m.v*=.3;}};t(S.y,.075);t(S.rx,.030);t(S.rz,.040);
+    const q=!n&&[S.y,S.rx,S.rz].every(m=>Math.abs(m.x)<.0006&&Math.abs(m.v)<.008);if(q){for(const m of [S.y,S.rx,S.rz])m.x=m.v=0;ceden.delete(S);}S.pinta?S.pinta(S):S.g.au?pintarAuto(S):pintarToldo(S);}
+}
+// La carrocería baja y se ladea sobre las ruedas. Se escribe solo su lugar en el dibujo común
+const formaCeda=(S,M)=>M.multiply(_cN.makeRotationFromEuler(_cE.set(S.rx.x,0,S.rz.x))).multiply(_cN.makeScale(1,1+S.y.x/1.3,1));
+function pintarAuto(S){const a=S.g.au;formaCeda(S,a.M.makeRotationY(S.an).setPosition(a.x,a.y,a.z));
+  for(let l=0;l<calles.m.length;l+=2){const m=calles.m[l],A=m.instanceMatrix.array;for(let i=0;i<m.count;i++)if(Math.abs(A[i*16+12]-a.x)<.01&&Math.abs(A[i*16+14]-a.z)<.01&&Math.abs(A[i*16+13]-a.y)<.01){for(const o of [m,calles.m[l+1]]){o.setMatrixAt(i,a.M);o.instanceMatrix.needsUpdate=true;}return;}}}
+// Toldo del puesto: la lona y sus franjas bajan juntas. Se cambia la altura en la ficha de la ciudad y en el lote que se ve
+function pintarToldo(S){const dy=S.y.x*1.5;if(Math.abs(dy-(S.dy||0))<.0008&&dy!==0)return;S.dy=dy;S.lona??=S.g.partes.filter(o=>o.min.y-S.c.y>2.4);
+  const pon=(A,n,o,c)=>{for(let i=0;i<n;i++){const k=i*RG;if(Math.abs(A[k+13]-c[0])<.002&&Math.abs(A[k+15]-c[2])<.002&&Math.abs(A[k+14]-c[1])<.002){A[k+1]=(o.min.y+o.max.y)/2+dy;return true;}}return false;},toca=new Set();
+  for(const o of S.lona){const c=(o.orig||(o.orig=cuna(o))).c,f=o.sector?.f;if(f)for(const k of ['caja','deco'])if(f[k]&&pon(f[k].a,f[k].n,o,c))break;for(const k of ['caja','lejosC'])if(pon(lotes[k].a,lotes[k].n,o,c)){toca.add(k);break;}}
+  for(const k of toca)lotes[k].ib.needsUpdate=true;}

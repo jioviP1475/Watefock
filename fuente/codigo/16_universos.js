@@ -99,7 +99,7 @@ function siguienteMundo(){if(mundo.prox!=null&&mundo.prox!==mundo.i&&MUNDOS[mund
 function sorteoEvento(){ // no repite el último tipo
   const l=['fractura','marea','estrella','implosion','choque','burbuja'].filter(k=>k!==mundo.tipo),k=l[Math.floor(Math.random()*l.length)],ang=Math.floor(Math.random()*4)*Math.PI/2;
   let p=sitioGrieta();if(k==='implosion')p=new V((Math.floor(Math.random()*3)-1)*30,8,(Math.floor(Math.random()*3)-1)*30);if(k==='burbuja'&&typeof sitioBurbuja==='function')p=sitioBurbuja();return abrirFractura(siguienteMundo(),p,true,false,k,ang);}
-function verPiezas(){const n=mundo.fase==='avance'&&mundo.tipo!=='burbuja'&&mundo.paso?mundo.sig:mundo.i;piezas.forEach((p,i)=>p.q.visible=i===n);planetas.visible=n===0;scene.fog.color.set(['#1d1740','#d99a6a','#a9c4d8','#5a1c10','#06202a','#a8d0ff','#2c4a3c','#d07a74'][n]);}
+function verPiezas(){const n=mundo.fase==='avance'&&mundo.tipo!=='burbuja'&&mundo.paso?mundo.sig:mundo.i;piezas.forEach((p,i)=>p.q.visible=i===n);planetas.visible=hacesLuz.visible=n===0;scene.fog.color.set(['#1d1740','#d99a6a','#a9c4d8','#5a1c10','#06202a','#a8d0ff','#2c4a3c','#d07a74'][n]);}
 function cruzar(){ // el frente pasa por encima de ti
   mundo.paso=true;if(mundo.tipo!=='burbuja')anuncio.di(MUNDOS[mundo.sig]);manos.forEach(m=>pulso(m,.8,220));son('mundo_nuevo');const c=cabeza(),M=MUNDOS[mundo.sig];
   for(let k=0;k<26;k++){const a=Math.random()*6.28,r=1.6+Math.random()*2.4;fx({tp:11,p:c.clone().add(new V(Math.cos(a)*r,-1+Math.random()*2.4,Math.sin(a)*r)),c:k%3?M.c:'#ffffff',s:.2,vida:.5+Math.random()*.5,vel:new V(Math.cos(a)*4,4+Math.random()*5,Math.sin(a)*4),g:4});}

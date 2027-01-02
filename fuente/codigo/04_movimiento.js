@@ -277,7 +277,7 @@ function controles(){
     m.antes=gi;
     // Menú (índice 12, si el navegador lo entrega) o Y como respaldo
     const guardar=boton(m,5);
-    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=dtReal;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)inventario(m,p);}
+    if(guardar&&!m.guardarAntes)m.guardaT=0;if(guardar){m.guardaT+=dtReal;if(m.guardaT>.26&&!rueda.m&&!m.habOn)abrirRueda(m);}else if(m.guardarAntes){if(rueda.m===m)cerrarRueda();else if(m.guardaT<=.26)tocarB(m);}
     m.guardarAntes=guardar;
     if(m.lado==='left'){
       const eje=m.pad?.axes[2]||0;
@@ -315,7 +315,6 @@ const traje=fis(0x26304f,.05,.8,0,{capa:18}),rojo=fis(0xc62a35,.35,.38);
 const torso=new THREE.Group();
 cuerpoNuevo(torso,rojo,traje);scene.add(torso);
 const tubo=new THREE.LatheGeometry([[.030,-.5],[.0375,-.47],[.040,-.40],[.0365,-.30],[.0330,-.285],[.0330,-.255],[.0395,-.240],[.0400,-.10],[.0360,.06],[.0325,.075],[.0325,.105],[.0355,.12],[.0320,.28],[.0275,.42],[.0265,.5]].map(q=>new THREE.Vector2(...q)),16),ARRIBA=new V(0,1,0);
-const brazos=manos.map(()=>[rojo,traje,traje].map((mat,j)=>{const t=new THREE.Mesh(j<2?tubo:new THREE.SphereGeometry(.035,12,10),mat);t.frustumCulled=false;scene.add(t);return t;}));
 function estirar(t,a,b){
   const d=b.clone().sub(a),l=d.length();
   t.position.copy(a).addScaledVector(d,.5);t.scale.y=l;t.quaternion.setFromUnitVectors(ARRIBA,d.normalize());
@@ -332,6 +331,26 @@ function alita(lado){
   }
   return g;
 }
+// ---------- Brazo con codo: dos huesos en una sola malla ----------
+// El codo sale de dosHuesos (03b). Si la mano se va más lejos de lo que mide el brazo, los dos tramos se estiran por igual
+const LBR=.34,_bP=new V(),_bT=new V(),_bC=new V(),_bD=new V(),HBR=`attribute float aHue;uniform mat4 uHue[2];\n`;
+function crearBrazo(arriba,abajo){
+  const S=[arriba,abajo].map((mat,i)=>{const g=new THREE.Group(),t=new THREE.Mesh(tubo,mat);t.scale.y=LBR;t.rotation.z=Math.PI;t.position.y=-LBR/2;g.add(t);if(i)g.add(new THREE.Mesh(new THREE.SphereGeometry(.036,10,8),abajo));return fundir(g).children[0].geometry;}),G=new THREE.BufferGeometry();
+  for(const k of ['position','normal','color','aFis'])G.setAttribute(k,new THREE.Float32BufferAttribute([...S[0].attributes[k].array,...S[1].attributes[k].array],3));
+  G.setAttribute('aHue',new THREE.Float32BufferAttribute(S.flatMap((q,i)=>Array(q.attributes.position.count).fill(i)),1));
+  const H=[new THREE.Matrix4(),new THREE.Matrix4()],m=fis('#ffffff',0,.6,0,{vc:1,lote:1}),o=new THREE.Mesh(G,m);m.uniforms.uHue={value:H};
+  m.vertexShader=m.vertexShader.replace('void main(){vec4 p=vec4(position,1.);vec3 n=normal;',HBR+'void main(){mat4 hu=uHue[int(aHue+.5)];vec4 p=hu*vec4(position,1.);vec3 n=normalize(mat3(hu)*normal);');
+  o.frustumCulled=false;scene.add(o);const codo=new V();return {m:o,H,codo,po:null,2:{position:codo}}; // brazos[i][2].position sigue siendo el codo: lo usa Picada, en 18
+}
+// h: hombro. t: muñeca, que nunca lleva retraso; el codo sí pesa un poco. lado: −1 izquierda. giro: hacia dónde mira el torso
+function ponerBrazo(B,h,t,lado,giro,dt){
+  const s=Math.max(1,h.distanceTo(t)/(LBR*1.985)),c=Math.cos(giro),q=Math.sin(giro),al=THREE.MathUtils.clamp((t.y-h.y)/.3,0,1),x=(.42+.5*al)*lado,z=.68-.4*al;_bP.set(x*c+z*q,-1,z*c-x*q);
+  if(!B.po||B.ult.distanceToSquared(h)>4)B.po=new MuelleV(_bP,3.6,.75);(B.ult??=new V()).copy(h);if(dt>0)B.po.paso(_bP,dt);
+  dosHuesos(h,_bT.copy(t),LBR*s,LBR*s,B.po.p,B.codo);
+  for(let i=0;i<2;i++){const a=i?B.codo:h,M=B.H[i];hueso(M,a,_bD.copy(i?t:B.codo).sub(a),c,-q);if(s>1){const e=M.elements;e[4]*=s;e[5]*=s;e[6]*=s;}}
+}
+const brazos=manos.map(()=>crearBrazo(rojo,traje));
+const auraBrazo=B=>{const m=matAura('#8f7bff').clone();m.uniforms.uHue={value:B.H};m.vertexShader=HBR+m.vertexShader.replace('vP=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);','mat4 hu=uHue[int(aHue+.5)];vP=position;vN=normalize(mat3(hu)*normal);vec4 w=hu*vec4(position,1.);');return m;};
 const texTexto={};
 const VERT3='varying vec3 vN,vP,vW;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
 const PREM={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor};

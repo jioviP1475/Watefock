@@ -13,7 +13,7 @@ function nacer(){
 // Al caer sueltas todo ahí mismo y tus habilidades vuelven a repartirse por el mapa
 function perderTodo(p){
   if(sandbox)return;for(const a of [alas,...manos.map(m=>m.guante)]){if(!a)continue;a.puesto=false;a.obj.visible=true;a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
-  for(const a of armas)if(a.funda){a.funda=0;a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
+  for(const a of armas)if(a.funda){a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);a.quieto=false;a.vel.set((Math.random()-.5)*3,3,(Math.random()-.5)*3);a.obj.position.copy(p);}
   alas=false;manos.forEach(m=>{m.guante=m.red=m.jala=null;});
   if(disco.tiene)crearDon('disco',p.clone().setY(suelo(p).y+1.1),true);for(const t in reserva)if(reserva[t]>0)soltarBalas(p.clone().add(new V((Math.random()-.5)*2.4,0,(Math.random()-.5)*2.4)),t);for(const k of tengo){if(k==='egida')continue;const c=p.clone(),s=SALIDAS.map(q=>[q,Math.abs(q.distanceTo(c)-24)+Math.random()*16]).sort((a,b)=>a[1]-b[1])[0][0];crearDon(k,new V(s.x+(Math.random()-.5)*4,1.15,s.z+(Math.random()-.5)*4),true);}
   nacer();
@@ -165,13 +165,22 @@ function pasoArmas(dt){
     }else if(a.cierra)a.pc=Math.max(0,(a.pc||0)-dt*13);else if(a.abierta&&!o.jalaC)a.pc=Math.min(1,(a.pc||0)+dt*16);
     contadorArma(m,a,dt);
   }
-  for(const a of armas)verPartes(a);
+  for(const a of armas)verPartes(a,dt);
   cintoVe(conF,pide,dt);
 }
 const L0=o=>o.lleva?.t;
-function verPartes(a){const P=a.obj.userData.partes;if(!P||!a.obj.visible||a.cer===false)return;const d2=a.obj.position.distanceToSquared(cabeza()),ce=a.dueno||d2<260;if(a.obj.userData.p12)nivelP12(a.obj,!!a.dueno||d2<2.4);if(P.corredera)P.corredera.visible=ce;if(!ce){if(P.cargador)P.cargador.visible=false;return;}const F=FUEGO[a.tipo];
-  if(P.corredera){const b=P.corredera.userData.p0||(P.corredera.userData.p0=P.corredera.position.clone());P.corredera.position.copy(b);P.corredera.position.z+=(a.pc||0)*F.rec;}
-  if(P.cargador){const b=P.cargador.userData.p0||(P.cargador.userData.p0=P.cargador.position.clone());P.cargador.visible=a.tipo==='cohete'?a.n>0||a.re?.f===1:a.mag!==false;P.cargador.position.copy(b).addScaledVector(F.saca,(a.pm||0)*(a.tipo==='cohete'?.3:.12));}}
+// Corredera y cargador pesan: se retrasan, golpean el tope y se asientan. Solo se mueven las piezas; a.obj, de donde sale la bala, no cambia
+const _iV=new V(),_iQ=new THREE.Quaternion();
+function inercia(a,dt){
+  const o=a.obj;let I=a.ine;if(!I||I.p.distanceToSquared(o.position)>4)I=a.ine={p:o.position.clone(),q:o.quaternion.clone(),v:new V(),vl:new V(),g:new V(),co:new Muelle(0,15,.42),cx:new Muelle(0,8,.3),cz:new Muelle(0,8,.3),cy:new Muelle(0,11,.4),pc:a.pc||0,pm:a.pm||0,mag:a.mag};
+  if(dt<=0)return I;_iV.copy(o.position).sub(I.p).divideScalar(dt).clampLength(0,20);I.p.copy(o.position);I.v.lerp(_iV,1-Math.exp(-40*dt));I.vl.lerp(I.v,1-Math.exp(-9*dt));
+  _iQ.copy(o.quaternion).invert();const d=_iV.copy(I.v).sub(I.vl).applyQuaternion(_iQ),q=I.q.invert().premultiply(_iQ).invert(),s=(q.w<0?-2:2)/dt;I.g.lerp(new V(q.x*s,q.y*s,q.z*s).clampLength(0,14),1-Math.exp(-30*dt));I.q.copy(o.quaternion);
+  const pc=a.pc||0,pm=a.pm||0;if(I.pc>.02&&pc<=0)I.co.v-=.55;if(I.pc<.8&&pc>.95)I.co.v+=.35;if(I.pm>.02&&pm<=0){I.cy.v+=.42;I.cx.v+=2.2;}I.pc=pc;I.pm=pm; // choca contra el tope
+  const t=(x,m)=>THREE.MathUtils.clamp(x,-m,m);I.co.paso(t(-d.z*.0011,.0045),dt);I.cx.paso(t(d.z*.014-I.g.x*.006,.05),dt);I.cz.paso(t(-d.x*.014-I.g.z*.006,.05),dt);I.cy.paso(t(-d.y*.0006,.002),dt);return I;
+}
+function verPartes(a,dt){if(a.peso){if(a.dueno)pasoPeso(a.peso,dt,a.dueno.lado==='left'?-1:1);else if(!a.peso.quieta)reposarPeso(a.peso);}const P=a.obj.userData.partes;if(!P||!a.obj.visible||a.cer===false)return;const d2=a.obj.position.distanceToSquared(cabeza()),ce=a.dueno||d2<260;if(a.obj.userData.p12)nivelP12(a.obj,!!a.dueno||d2<2.4);if(P.corredera)P.corredera.visible=ce;if(!ce){if(P.cargador)P.cargador.visible=false;return;}const F=FUEGO[a.tipo],I=a.dueno?inercia(a,dt):a.ine=null;
+  if(P.corredera){const b=P.corredera.userData.p0||(P.corredera.userData.p0=P.corredera.position.clone());P.corredera.position.copy(b);P.corredera.position.z+=(a.pc||0)*F.rec+(I?THREE.MathUtils.clamp(I.co.x,-.002,.006):0);}
+  if(P.cargador){const b=P.cargador.userData.p0||(P.cargador.userData.p0=P.cargador.position.clone());P.cargador.visible=a.tipo==='cohete'?a.n>0||a.re?.f===1:a.mag!==false;P.cargador.position.copy(b).addScaledVector(F.saca,(a.pm||0)*(a.tipo==='cohete'?.3:.12));const r=P.cargador.userData.r0??=P.cargador.rotation.clone();P.cargador.rotation.copy(r);if(I&&a.tipo!=='cohete'){P.cargador.rotation.x+=THREE.MathUtils.clamp(I.cx.x,-.07,.07);P.cargador.rotation.z+=THREE.MathUtils.clamp(I.cz.x,-.07,.07);P.cargador.position.y+=THREE.MathUtils.clamp(I.cy.x,-.004,.003);}}}
 // ---- Contador junto al arma ----
 function contadorArma(m,a,dt){
   if(!a.cont){const v=document.createElement('canvas');v.width=160;v.height=72;const t=new THREE.CanvasTexture(v),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,transparent:true}));s.scale.set(.092,.0414,1);s.renderOrder=7;scene.add(s);a.cont={v,t,s};}
@@ -248,11 +257,14 @@ nadie=R=crearR(-1);
   for(const [x,z,a] of [[2.6,14,0],[-33,-14,2],[33,17,-2]])if(libreEn(x,z,1.1))crearCanon(x,z,a);
 }
 bots.forEach(revivir);marcador();
+const giroT=new Muelle(0,1.7,.9);
 function avatar(dt){
   const h=cabeza(),q=rig.quaternion.clone().multiply(camera.quaternion),giro=giroCuerpo();
   // el cuerpo cuelga del cuello, no de los ojos: al agacharte a mirar queda detrás y no te tapa
   const cuello=new V(0,-.1,.06).applyQuaternion(q);h.x+=cuello.x;h.z+=cuello.z;
-  torso.position.copy(h).setY(h.y-.07);torso.rotation.y=giro;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
+  // el pecho gira detrás de la cabeza, con peso. Solo es lo que se ve: el cinturón, las fundas y las zonas de agarre siguen donde estaban
+  if(Math.abs(giroCorto(giro-giroT.x))>2.2){giroT.x=giro;giroT.v=0;}giroT.paso(giroT.x+giroCorto(giro-giroT.x),dt);const le=giroCorto(giro-giroT.x);if(Math.abs(le)>.7)giroT.x=giro-.7*Math.sign(le);const gt=giroT.x; // nunca más de 40 grados atrás: el hombro no se te mete en la vista
+  torso.position.copy(h).setY(h.y-.07);torso.rotation.y=gt;torso.scale.set(.88,1,.88);torso.children[1].visible=false;
   manos.forEach((m,i)=>{
     const p=posMano(m);
     m.vel.copy(p).sub(m.previa).divideScalar(dt).clampLength(0,15);m.previa.copy(p);gestoSuelta(m,dt);
@@ -263,12 +275,11 @@ function avatar(dt){
     cerrar(m.dedos,m.lado==='left'?-1:1,m.f);
     m.bola.children[0].material.color.set(m.guante?0xe8333f:0x8fa0c8);
     const lado=m.lado==='left'?-1:1;
-    const hombro=new V(.155*lado,-.39,.075).applyAxisAngle(ARRIBA,giro).add(h);
-    const codo=hombro.clone().lerp(p,.5).add(new V(.1*lado,-.12,.08).applyAxisAngle(ARRIBA,giro));
+    const hombro=new V(.155*lado,-.39,.075).applyAxisAngle(ARRIBA,gt).add(h);
     const muneca=new V(0,0,.085).applyQuaternion(m.bola.quaternion).add(m.ancla||p);
-    estirar(brazos[i][0],hombro,codo);estirar(brazos[i][1],codo,muneca);brazos[i][2].position.copy(codo);
+    ponerBrazo(brazos[i],hombro,muneca,lado,gt,dt);
     espalda[i].visible=!!alas;espalda[i].rotation.z=(i?1:-1)*(p.y-hombro.y)*.9;
-    brazos[i].forEach(t=>t.visible=!!m.pad);
+    brazos[i].m.visible=!!m.pad;
   });
 }
 
@@ -290,7 +301,7 @@ function guardarPoses(){for(const e of poses){e.pa.copy(e.p);e.qa.copy(e.q);}for
 function simular(dt){ // todo lo que se mueve
   if(muerto>0){for(const m of manos){m.antes=boton(m,0);m.agarreAntes=boton(m,1);m.xAntes=m.xHab=boton(m,4);m.guardarAntes=boton(m,5);m.mira.visible=false;m.ancla=null;botonesMenu(m);}}else controles();
   fisica(dt);
-  avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoPartida(dt);caerBloques(dt);
+  avatar(dt);volar(dt);objetos(dt);magia(dt);efectos(dt);hechizar(dt);chocarHechizos();pasoBaston(dt);pasoDisco(dt);pasarEstelas(dt);practica(dt);pasarZonas(dt);pasoHab(dt);pasoSup(dt);pisarSup(dt);pasoMundo(dt);pasoSellos(dt);pasoNuevos(dt);pasoObra(dt);pasoCosas(dt);pasoIngenios(dt);pasoAscuas(dt);pasoDones(dt);pasoItems(dt);pasoRapidez(dt);dinamica(dt);pasoAnillo(dt);pasoPartida(dt);caerBloques(dt);
 }
 const reloj=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
