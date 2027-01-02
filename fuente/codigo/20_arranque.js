@@ -7,7 +7,7 @@ const calor={vivos:[],cola:[],hechos:0,fallos:[]};
   for(const k of ['color','aFis'])bola.setAttribute(k,new THREE.BufferAttribute(new Float32Array(bola.attributes.position.count*3).fill(.8),3));
   const I=(g,m,c)=>{const o=new THREE.InstancedMesh(g,m,1);o.setMatrixAt(0,id);if(c)o.setColorAt(0,new THREE.Color(b));return o;},Mt={value:new THREE.Matrix4()},Fn={value:0},
     llave=(m,i,c,t)=>[t,m.type,m.vertexShader?.length,m.fragmentShader?.length,JSON.stringify(m.defines||0),m.side,!!m.vertexColors,!!m.map,i,c].join();
-  for(const f of [()=>matFuego(b),()=>matTornado(b,b),()=>matOla,()=>matEscudo(b),()=>matHaz(b),()=>matEnergia(b),()=>auraDe(b,1),()=>matSuelo(b),()=>matEspectro(b),()=>matAcrecion(b,b),()=>matFoton(b,b),()=>matSol,()=>matZona(b),()=>matColumna(b),()=>matCristal(b),()=>matArco(b),()=>matNeon(b),()=>matHilo(),()=>matZonaC(),()=>matGoma(),()=>matMarca('fuego'),()=>matEstela,
+  for(const f of [()=>matFuego(b),()=>matTornado(b,b),()=>matOla,()=>matRocaViva(),()=>matLoto,()=>zarzaViva(new THREE.Mesh(geoCaja)).material,()=>matEscudo(b),()=>matHaz(b),()=>matEnergia(b),()=>auraDe(b,1),()=>matSuelo(b),()=>matEspectro(b),()=>matAcrecion(b,b),()=>matFoton(b,b),()=>matSol,()=>matZona(b),()=>matColumna(b),()=>matCristal(b),()=>matArco(b),()=>matNeon(b),()=>matHilo(),()=>matZonaC(),()=>matGoma(),()=>matMarca('fuego'),()=>matEstela,
     ()=>fis(b),()=>fis(b,0,.5,0,{plano:1}),()=>fis(b,0,.5,0,{doble:1}),()=>fis(b,0,.5,0,{doble:1,plano:1}),()=>fis(b,0,.5,0,{vc:1})])Q.push(()=>new THREE.Mesh(bola,f()));
   for(const el in LADOS)Q.push(()=>new THREE.Mesh(bola,matSello(el,b)));
   for(const k of [0,2,3,4])Q.push(()=>I(baseDe(k),matMini(k,Mt,Fn,1),true));

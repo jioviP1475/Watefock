@@ -60,12 +60,13 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
   }else if(tipo==='tierra'){ // Colmillos de roca astillada que levantan polvo y losas
     const dir=destino.clone().sub(origen).setY(0).normalize(),base=origen.clone();
     lanzador.set(base,new V(0,-1,0));const piso=rayar(lanzador.ray.origin,lanzador.ray.direction);base.y=piso?piso.point.y:0;sello('tierra',base.clone().setY(base.y+.1),ARRIBA,1.6,1);
-    let n=1;h.dur=2.4;const mr=fis('#9a7a5c',0,.92,0,{capa:23}),mb=fis('#6e5744',0,.95,0,{capa:21});
+    let n=1;h.dur=2.4;const mr=matRocaViva();mr.uniforms.uOn.value.set(base.x,0,base.z,uT.value-.04);
     h.paso=t=>{while(n<=24&&t>n*.09){
       const hacia=guia().sub(base).setY(0);if(hacia.length()>1)dir.lerp(hacia.normalize(),.35).normalize();
       base.addScaledVector(dir,1.8);
       const q=base.clone(),alto=1.6+n*.15;
-      for(let k=0;k<3;k++){const l=(k-1)*.85,al=alto*(k===1?1:.6),o=new THREE.Mesh(geoColmillo,k===1?mr:mb);o.scale.set(.46+n*.025,al,.46+n*.025);o.position.set(q.x-dir.z*l,q.y-al,q.z+dir.x*l);o.rotation.set(dir.z*.35+(Math.random()-.5)*.3,Math.random()*6,-dir.x*.35+(Math.random()-.5)*.3);scene.add(o);picos.push({obj:o,t:-k*.02,y:q.y-al-.3,sube:al*2});}
+      {const e=.50+n*.026,o=new THREE.Mesh(geoRacimo,mr);o.scale.set(e,alto,e);o.position.set(q.x,q.y-alto,q.z);o.quaternion.setFromEuler(new THREE.Euler(dir.z*.35+(Math.random()-.5)*.25,0,-dir.x*.35+(Math.random()-.5)*.25)).multiply(new THREE.Quaternion().setFromAxisAngle(ARRIBA,Math.atan2(-dir.x,-dir.z)+(Math.random()-.5)*.5+(n%2?Math.PI:0)));scene.add(o);picos.push({obj:o,t:0,y:q.y-alto-.3,sube:alto*2});
+        if(n%2===0)luz(q.clone().setY(q.y+.8),'#ff7a1e',2.4,6);for(let k=0;k<3;k++)fx({tp:11,p:q.clone().add(new V((Math.random()-.5)*1.6,.3,(Math.random()-.5)*1.6)),c:k?'#ff9a3c':'#ffd28a',s:.10,vida:.7+Math.random()*.6,vel:new V((Math.random()-.5)*2.5,3.5+Math.random()*3.5,(Math.random()-.5)*2.5),g:4});}
       emitir('tierra',q.clone().setY(q.y+.3),5,5);if(n%2)escombro(q.clone().setY(q.y+.6),'#6a6460',new V((Math.random()-.5)*4,5+Math.random()*3,(Math.random()-.5)*4));golpeArea(q,2.6,55,vistos,ajena,2.2);if(n%3===0){son('roca',q);marcar('tierra',q,1.8);}n++;
     }};
   }else if(tipo==='mistico'){ // Siete espadas espectrales
@@ -205,15 +206,15 @@ function lanzarHechizo(tipo,origen,destino,ajena,mano=1,extra){
   }else if(tipo==='planta'){ // Raíces con espinas y hojas que brotan y encierran
     let base=null,brote=false;const lianas=Array.from({length:8},(_,i)=>{const g=molde('raiz'+i%2,()=>{const a=0,mt=[fis('#4a3a22',0,.85),fis('#3f6a2a',0,.7)],c=new THREE.CatmullRomCurve3([new V(Math.cos(a)*3.2,-.3,Math.sin(a)*3.2),new V(Math.cos(a+.5)*3.3,1.6,Math.sin(a+.5)*3.3),new V(Math.cos(a+1)*2,3.4,Math.sin(a+1)*2),new V(Math.cos(a+1.6)*.4,4.3,Math.sin(a+1.6)*.4)]);
       const g=new THREE.Group(),o=new THREE.Mesh(new THREE.TubeGeometry(c,18,.17-(i%2)*.05,7),mt[i%2]);g.add(o);for(let k=1;k<9;k++){const p=c.getPoint(k/9.5),e=new THREE.Mesh(k%2?new THREE.ConeGeometry(.055,.36,5):new THREE.OctahedronGeometry(.16),k%2?mt[0]:fis('#58b03a',0,.6,.1));if(!(k%2))e.scale.set(.9,.12,1.7);e.position.copy(p).add(new V(Math.cos(a+k),.12,Math.sin(a+k)).multiplyScalar(.2));e.rotation.set(k*1.3,k*2,k);g.add(e);}
-      return fundir(g);});g.rotation.y=-i*.7854;g.visible=false;scene.add(g);objs.push(g);return g;});
+      return zarzaViva(fundir(g));});g.rotation.y=-i*.7854;g.visible=false;scene.add(g);objs.push(g);return g;});
     const marca=sello('planta',suelo(destino).add(new V(0,.15,0)),ARRIBA,3.3,.8);
-    const flor=new THREE.Group();for(let i=0;i<6;i++){const p=new THREE.Mesh(new THREE.OctahedronGeometry(.42),fis('#ff6aa8',0,.5,.3));p.scale.set(.6,.16,1.3);p.position.set(Math.cos(i*1.047)*.5,.12,Math.sin(i*1.047)*.5);p.rotation.set(-.5,-i*1.047+1.57,0,'YXZ');flor.add(p);}flor.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.26,2),basico('#ffe27a')));flor.visible=false;scene.add(flor);objs.push(flor);h.dur=4.2;
+    const flor=new THREE.Mesh(geoLoto,matLoto);flor.visible=false;scene.add(flor);objs.push(flor);h.dur=4.2;
     h.paso=t=>{
       if(t<.7){base=suelo(guia());marca.o.position.copy(base).setY(base.y+.15);return;}
       if(!brote){brote=true;lianas.forEach(o=>{o.position.copy(base);o.visible=true;});flor.position.copy(base).setY(base.y+4.3);flor.visible=true;
         emitir('tierra',base.clone().setY(base.y+.3),10,7);emitir('planta',base.clone().setY(base.y+1),16,7);onda(base,'#37b24d',4);0;golpeArea(base.clone().setY(base.y+1),4,45,vistos,ajena,2);if(!ajena)pintarSup(base,'planta',4.4);
         if(!ajena)botsE().forEach(b=>{if(b.obj.position.distanceTo(base)<4.5)b.congelado=2.5;});else if(!ali&&cabeza().distanceTo(base)<4.5)lentoT=2;}
-      const k=Math.max(.01,Math.min(1,(t-.7)*4,(4.2-t)*3));lianas.forEach((o,i)=>{o.scale.set(1,k,1);o.rotation.y=(1-k)*2-i*.7854;});flor.scale.setScalar(k*(1+Math.sin(t*8)*.06));flor.rotation.y=t;
+      const k=Math.max(.01,Math.min(1,(t-.7)*4,(4.2-t)*3));lianas.forEach((o,i)=>{o.scale.set(1,k,1);o.rotation.y=(1-k)*2-i*.7854;});{const a=Math.min(1,Math.max(0,(t-.95)*2.2)),b=1-Math.pow(1-a,3);flor.scale.setScalar(Math.max(.01,k*b*1.25*(1+Math.sin(t*5)*.03)));flor.rotation.y=t*.5+(1-b)*3;if(a>0&&Math.random()<.5)fx({tp:11,p:flor.position.clone().add(new V((Math.random()-.5)*1.4,.3,(Math.random()-.5)*1.4)),c:Math.random()<.5?'#ffe08a':'#8affc0',s:.07,vida:1.6,vel:new V((Math.random()-.5)*.8,-.35+Math.random()*.5,(Math.random()-.5)*.8),g:0});if(a>0)luz(flor.position,'#ff8ad0',2.2*b,8);}
     };
   }else if(tipo==='cohete'){ // Cohete: vuela recto, no se redirige
     const pos=origen.clone(),v=destino.clone().sub(origen).setLength(26),o=misil();o.position.copy(pos);scene.add(o);objs.push(o);
@@ -302,7 +303,7 @@ function efectos(dt){
   const ojo=cabeza();
   for(let i=picos.length-1;i>=0;i--){
     const q=picos[i];q.t+=dt;q.obj.visible=Math.hypot(q.obj.position.x-ojo.x,q.obj.position.z-ojo.z)>1.3;q.obj.position.y=q.y+Math.max(0,Math.min(1,q.t*5,(2.5-q.t)*2))*(q.sube||3);
-    if(q.t>2.5){scene.remove(q.obj);picos.splice(i,1);const g=q.obj.geometry;if(g!==geoPua&&g!==geoColmillo&&g!==geoRoca)g.dispose();}
+    if(q.t>2.5){scene.remove(q.obj);picos.splice(i,1);const g=q.obj.geometry;if(g!==geoPua&&g!==geoColmillo&&g!==geoRoca&&!g.comun)g.dispose();}
   }
   for(let i=pozos.length-1;i>=0;i--){
     const z=pozos[i];z.t-=dt;z.obj.rotation.y+=dt*5;z.obj.scale.setScalar(1+Math.sin(performance.now()/120)*.08);

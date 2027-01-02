@@ -1,4 +1,4 @@
-const VERSION=25;
+const VERSION=27;
 const V=THREE.Vector3;
 for(const n of ['ShaderMaterial','MeshBasicMaterial']){const B=THREE[n];THREE[n]=function(p){const m=new B(p);m.forceSinglePass=true;return m;};} // transparente de dos caras: una sola pasada
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -123,7 +123,7 @@ const fotosListas=(async()=>{
 // Cada tipo: [tinte, cuánto tiñe, capa, metros por repetición, rugosidad, metal, relieve, brillo de la máscara]
 const NT=14,B0=['#ffffff',0,1,3,.8,0,.6,0];
 const MUNDOS=[
- {n:'Neón Cero',uso:'Cruza los aros para acelerar y cuélgate de los drones',lema:'Tus habilidades recargan más rápido',c:'#39d5ff',est:0,sol:[.34,.42,.80],cs:[.115,.13,.27],ci:[.12,.055,.12],nieb:.0060,lluvia:.75,nieve:0,refl:1.5,brillo:[.1,.7,1],clima:1,
+ {n:'Neón Cero',uso:'Cruza los aros para acelerar y cuélgate de los drones',lema:'Tus habilidades recargan más rápido',c:'#39d5ff',est:0,sol:[.50,.56,.86],cs:[.110,.140,.270],ci:[.125,.085,.110],nieb:.0052,lluvia:.75,nieve:0,refl:1.5,brillo:[.1,.7,1],clima:1,
   t:[['#8d8fa8',.18,0,1.5,.82,0,1.1,0],['#7b8194',.4,1,3,.72,0,1,0],['#262a35',.8,2,3,.6,0,.7,0],['#565b6a',.55,3,2.4,.62,0,1,0],['#6b4a2b',.2,8,1.4,.62,0,.9,0],['#7d8799',.3,13,1.5,.36,.9,.5,0],B0,['#3c7a4a',.25,10,1.5,.85,0,1,0],['#1c6dd0',.4,7,3,.04,0,.2,0],['#0a1020',.6,27,4,.06,.1,.05,0],['#9a9aa6',.3,4,3,.78,0,1,0],['#ffffff',0,20,2.2,.30,.3,.25,0],['#8f929b',.3,1,3.4,.84,0,1,0],['#9aa3b2',.3,13,2.2,.34,.85,.4,0]]},
  {n:'Reino del Alba',uso:'Dispara la ballesta de asedio y golpea la campana para curar',lema:'La vida se regenera poco a poco',c:'#ffc56a',est:1,sol:[2.2,1.38,.72],cs:[.20,.25,.40],ci:[.15,.11,.07],nieb:.0036,lluvia:0,nieve:0,refl:.8,brillo:[1,.62,.2],clima:2,
   t:[['#cbb08a',.6,22,2.4,.88,0,1.2,0],['#a8583a',.7,9,1.6,.74,0,1.1,0],['#7c7058',.7,26,1.8,.9,0,1.1,0],['#7f8a4e',.5,10,1.6,.92,0,1,0],['#6e4524',.5,8,1.4,.7,0,1,0],['#a9772f',.7,13,1.5,.36,.95,.5,0],['#ffb347',.55,27,3,.5,0,.2,0],['#6f9a3c',.45,10,1.5,.85,0,1,0],['#2f8f9a',.5,7,3,.05,0,.2,0],['#3b2f6a',.5,11,2.2,.12,.1,.5,0],['#d8c49c',.55,22,2.8,.86,0,1.2,0],['#8a6a3a',.55,8,1.6,.6,0,.8,0],['#dccba6',.65,25,2.6,.7,0,.9,0],['#b98a3c',.7,13,1.5,.34,.95,.5,0]]},
@@ -179,34 +179,12 @@ vec3 iluminar(vec3 b,vec3 N,vec3 P,vec3 v,float ru,float me,float ao,int m){
     float n=max(dot(N,l)*.8+.2,0.),h=max(dot(N,normalize(l+v)),0.),e=pow(h,2./a2*.5+1.)*(.12/(a+.08));c+=(d*n+F*e*n*4.)*uLc[i]*k;}
   return c;}
 vec3 niebla(vec3 c,vec3 P,vec3 v,float ds,int m){float k=1.-exp(-ds*uW[m].y*(.55+.45*exp(-max(P.y,0.)*.06)));return mix(c,entorno(-v,4.5,m)*1.15,clamp(k,0.,.93));}
-vec3 tono(vec3 x){x*=1.18;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);return pow(clamp(x,0.,1.),vec3(.4545));}
+vec3 tono(vec3 x){x*=1.18;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);x=pow(clamp(x,0.,1.),vec3(.4545));float l=dot(x,vec3(.30,.59,.11));x=mix(vec3(l),x,1.08)+(1.-l)*(1.-l)*vec3(-.014,-.004,.018)+l*l*vec3(.022,.008,-.014);return clamp(mix(x,x*x*(3.-2.*x),.22),0.,1.);}
 float azar(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 // Borde ardiente donde un universo se come al otro
 vec3 frente(vec3 c,vec3 P){if(uFr.w<.5||uModo>-.5)return c;float e=abs(borde0(P));c+=uCf*(exp(-e*5.)*1.7+exp(-e*.8)*.30)+vec3(exp(-e*13.)*.9);return c;}
 `;
-function planeta(r,x,y,z,c1,c2,c3,bandas,semilla){
-  const C=c=>new THREE.Color(c),m=new THREE.ShaderMaterial({uniforms:{uT,a:{value:C(c1)},b:{value:C(c2)},c:{value:C(c3)},k:{value:bandas},s:{value:semilla}},
-    vertexShader:'varying vec3 n,p,w;void main(){p=position;n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader:RUIDO+`uniform float uT,k,s;uniform vec3 a,b,c;varying vec3 n,p,w;
-    void main(){vec3 q=normalize(p);float g=uT*.012;q=vec3(q.x*cos(g)-q.z*sin(g),q.y,q.x*sin(g)+q.z*cos(g));
-      float f=fb(q*vec3(3.,3.+k*4.,3.)+s),t=k>.5?sin(q.y*16.+f*6.+s)*.5+.5:smoothstep(.42,.62,f);
-      vec3 col=mix(a,b,t);col=mix(col,c,smoothstep(.55,.75,fb(q*7.+s+4.)));
-      vec3 v=normalize(cameraPosition-w),l=normalize(vec3(.5,.55,.65));float luz=smoothstep(-.25,.9,dot(n,l)),bo=pow(1.-max(dot(n,v),0.),2.6);
-      gl_FragColor=vec4(col*(.10+luz*1.05)+mix(c,vec3(.6,.8,1.),.5)*bo*(.25+luz)*.9,1.);}`});
-  return astro(new THREE.SphereGeometry(r,40,28),m,x,y,z);
-}
-planeta(24,-190,95,-220,'#b4482c','#e8a15a','#ffd9a0',0,3);
-planeta(15,220,130,60,'#1d5fa8','#3fb0a0','#e8f6ff',0,8);
-planeta(9,90,170,-200,'#8d93a8','#c9cedb','#eceff8',0,15);
-planeta(32,120,75,280,'#a8743e','#ecc88c','#fff0cf',1,21);
-planeta(12,-230,150,150,'#5a2f8f','#c05ad0','#ffb8f0',1,33);
-planeta(6,-60,200,230,'#2f7d5a','#9fe0a0','#f0fff0',0,41);
-{ // anillos con bandas y huecos
-  const v=document.createElement('canvas');v.width=256;v.height=4;const g=v.getContext('2d');
-  for(let i=0;i<256;i++){const k=Math.sin(i*.31)*.3+Math.sin(i*.93+2)*.25+.55;g.fillStyle=`rgba(${230-i*.2|0},${205-i*.25|0},${165-i*.2|0},${(i>150&&i<168?.03:Math.max(0,k))*(i<8||i>248?.2:.85)})`;g.fillRect(i,0,1,4);}
-  const geo=new THREE.RingGeometry(40,64,96,1),uv=geo.attributes.uv,p=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,(Math.hypot(p.getX(i),p.getY(i))-40)/24,.5);
-  astro(geo,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(v),transparent:true,side:THREE.DoubleSide,depthWrite:false,fog:false}),120,75,280).rotation.set(1.25,.25,0);
-}
+// Los planetas, los anillos y las galaxias van pintados en el cielo (ver galaxia): no cuestan nada por cuadro
 const agujeroCielo=astro(new THREE.PlaneGeometry(250,250),new THREE.ShaderMaterial({uniforms:{uT},transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
   vertexShader:'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:RUIDO+`uniform float uT;varying vec2 u;
@@ -249,7 +227,7 @@ function nubePuntos(n,tit){
     listo(){g.setDrawRange(0,k);for(const e of ['position','aC','aS'])g.attributes[e].needsUpdate=true;}};
 }
 {
-  const e=nubePuntos(520,1),q=new V();for(let i=0;i<520;i++){q.randomDirection();if(q.y<-.05)q.y*=-1;q.multiplyScalar(520);e.poner(q,new THREE.Color().setHSL([.6,.08,.75,.55][i%4],.8,.8),i%23===0?17:3+Math.random()*5,.95);}e.listo();e.p.renderOrder=41;planetas.add(e.p);
+  const e=nubePuntos(260,1),q=new V();for(let i=0;i<260;i++){q.randomDirection();if(q.y<-.05)q.y*=-1;q.multiplyScalar(520);const g=i%13===0;e.poner(q,new THREE.Color().setHSL([.6,.08,.62,.55][i%4],.75,.84),g?20+Math.random()*16:3+Math.random()*4,g?.9:.8,g?1:0);}e.listo();e.p.renderOrder=41;planetas.add(e.p);
 }
 const fugaz=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({uniforms:{o:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float o;varying vec2 u;void main(){float a=pow(u.x,3.)*(1.-abs(u.y*2.-1.))*o;gl_FragColor=vec4(vec3(.8,.9,1.)*a,1.);}'}));
 fugaz.frustumCulled=false;fugaz.visible=false;planetas.add(fugaz);let fugazT=4,fugazV=null;
@@ -762,12 +740,56 @@ function fis(c,metal=0,rug=.6,brillo=0,op={}){
 // ---------- Cielo: cada universo tiene el suyo, horneado en un cubo ----------
 const FCIELO=RUIDO+`varying vec3 d;uniform float w;uniform vec3 uD;
 vec3 estrellas(vec3 v,float ba){vec3 c=vec3(0.);for(int k=0;k<3;k++){float e=90.+float(k)*85.;vec3 q=v*e,i=floor(q),f=fract(q)-.5;float r=h3(i+float(k)*31.);if(r>.985-.012*ba){float s=smoothstep(.34,.0,length(f));vec3 t=mix(vec3(.65,.78,1.),vec3(1.,.82,.62),h3(i+5.));c+=t*s*(.35+.65*h3(i+9.));}}return c;}
+// ---------- Galaxia: se pinta una sola vez, al cargar. Por cuadro no cuesta nada ----------
+float fg(vec3 p){float a=.5,s=0.;mat3 m=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);for(int i=0;i<7;i++){s+=a*n3(p);p=m*p*2.05+3.7;a*=.52;}return s;}
+float cr(vec3 p){float a=.55,s=0.;mat3 m=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);for(int i=0;i<6;i++){float n=1.-abs(n3(p)*2.-1.);s+=a*n*n;p=m*p*2.1+5.1;a*=.5;}return s;}
+vec3 astrosG(vec3 v,float e,float um,float ba,float k){ // una estrella por celda, sobre la cara del cubo, para que salgan redondas
+  vec3 a=abs(v);float c=a.x>a.y&&a.x>a.z?0.:a.y>a.z?1.:2.;vec3 u=c<.5?vec3(v.yz/a.x,sign(v.x)):c<1.5?vec3(v.xz/a.y,sign(v.y)*2.):vec3(v.xy/a.z,sign(v.z)*3.);
+  vec2 q=u.xy*e,i=floor(q),f=fract(q)-.5;vec3 s=vec3(i,u.z*7.+k*13.);float r=h3(s);if(r>um-ba)return vec3(0.);
+  vec2 o=(vec2(h3(s+3.1),h3(s+7.7))-.5)*.6;float d=length(f-o),b=h3(s+11.3),t=h3(s+17.9);b=pow(b,5.)*1.6+.10;
+  vec3 col=t<.18?vec3(1.,.62,.38):t<.42?vec3(1.,.86,.66):t<.75?vec3(.95,.97,1.):vec3(.62,.76,1.);return col*b*(exp(-d*d*46.)+.10*exp(-d*9.)*step(.7,b));}
+vec3 mundoG(vec3 c,vec3 v,vec3 e,float R,vec3 a,vec3 b,vec3 g,float ban,float sem,float anillo){ // planeta con relieve, atmósfera y anillos
+  float ez=dot(v,e);if(ez<.3)return c;vec3 L=normalize(vec3(-.55,.35,.10)+e*-.35),ex=normalize(cross(vec3(.18,1.,.1),e)),ey=cross(e,ex);vec2 p=vec2(dot(v,ex),dot(v,ey))/ez/R;float r=length(p);
+  vec3 nA=normalize(ey*.94+e*-.30+ex*.20);
+  if(anillo>.5){vec3 q=v*(dot(e/R,nA)/dot(v,nA))-e/R;float ra=length(q),z=dot(q,e);bool tras=z>0.;if(ra>1.35&&ra<2.45&&!(tras&&r<1.)){float h=(.35+.65*n3(vec3(ra*26.,1.,sem)))*(.5+.5*n3(vec3(ra*90.,4.,sem)))*smoothstep(1.35,1.45,ra)*smoothstep(2.45,2.2,ra)*smoothstep(.015,.05,abs(ra-1.98));float so=length(q-L*dot(q,L))<1.&&dot(q,L)<0.?.10:1.;c=mix(c,mix(g,a,.3)*(.25+.9*so),min(1.,h*1.35));if(!tras&&r<1.&&h>.25)return c;}}
+  if(r<1.02){float z=sqrt(max(0.,1.-r*r));vec3 N=normalize(ex*p.x+ey*p.y-e*z),O=vec3(dot(N,ex),dot(N,nA),dot(N,cross(ex,nA)));float w=fg(O*vec3(2.,2.+ban*5.,2.)+sem),f=fg(O*vec3(3.,3.+ban*9.,3.)+w*1.7+sem),t=ban>.5?.5+.5*sin(O.y*19.+w*7.+sem):smoothstep(.44,.60,f);
+    vec3 k=mix(a,b,t);k=mix(k,g,smoothstep(.52,.72,f)*.7);k*=.62+.7*f;float nl=dot(N,L),l=smoothstep(-.12,.75,nl),at=pow(1.-z,3.);
+    vec3 s=k*(l*1.15+.012)+mix(g,vec3(.45,.70,1.),.6)*at*smoothstep(-.35,.6,nl)*.9;if(ban<.5)s+=vec3(1.,.95,.85)*pow(max(dot(reflect(-L,N),-v),0.),24.)*(1.-t)*.25;c=mix(c,s,smoothstep(1.015,.985,r));}
+  return c+mix(g,vec3(.45,.70,1.),.6)*exp(-max(r-1.,0.)*16.)*step(1.,r)*.20*smoothstep(-.9,.9,dot(normalize(p),vec2(dot(L,ex),dot(L,ey))));}
+vec3 espiral(vec3 v,vec3 e,vec3 up,float R,float inc){ // otra galaxia, lejana: brazos en espiral con polvo y cúmulos azules
+  float ez=dot(v,e);if(ez<.4)return vec3(0.);vec3 ex=normalize(cross(up,e)),ey=cross(e,ex);vec2 p=vec2(dot(v,ex),dot(v,ey)/inc)/ez/R;float r=length(p);if(r>1.7)return vec3(0.);
+  float a=atan(p.y,p.x),n=fg(vec3(p*3.2,2.)),n2=fg(vec3(p*9.,7.)),br=.5+.5*cos(2.*(a-log(r+.03)*3.1)+n*2.4),b=pow(br,2.2);
+  float po=smoothstep(.35,.95,.5+.5*cos(2.*(a-log(r+.03)*3.1)+.95+n*2.4))*smoothstep(.10,.3,r),d=exp(-r*2.5)*(.24+1.35*b)*(.55+.9*n2);
+  vec3 c=mix(vec3(1.,.80,.55),vec3(.45,.62,1.),smoothstep(.05,.55,r))*d*1.5;c+=vec3(1.,.36,.55)*pow(n2,5.)*b*exp(-r*2.)*5.*smoothstep(.15,.4,r);c*=1.-po*.62*smoothstep(.35,.6,n2+.1);
+  c+=vec3(1.,.90,.72)*(exp(-r*17.)*1.9+exp(-r*6.5)*.42);return c*smoothstep(1.7,.9,r);}
+vec3 galaxia(vec3 v){
+  vec3 eje=normalize(vec3(.62,.46,.63)),nu=normalize(cross(eje,vec3(-.92,.10,.38)));if(nu.z>0.)nu=-nu;       // plano de la vía y dirección del núcleo, al fondo de la calle
+  float al=dot(v,eje),lo=dot(v,nu);vec3 w=v*2.3;float w1=fg(w+2.),w2=fg(w*1.9+w1*2.1+9.),al2=al+(w1-.5)*.20+(w2-.5)*.09;
+  float nuc=exp(-pow(max(0.,1.-lo)*2.5,1.1)),an=mix(.15,.30,nuc),vi=exp(-pow(al2/an,2.)),vf=exp(-pow(al2/(an*2.3),2.));
+  vec3 c=mix(vec3(.010,.014,.040),vec3(.022,.016,.060),smoothstep(-.5,.7,v.y));
+  c+=vec3(.05,.06,.16)*vf*.9;
+  // nebulosas: filamentos de gas
+  vec3 q=v*2.1+vec3(w1,w2,w1)*1.25;float f1=cr(q),f2=cr(q*1.35+11.),g1=smoothstep(.34,.78,fg(q*.9+4.)),g2=smoothstep(.36,.80,fg(q*.8+21.)),lejos=.35+.65*vf;
+  c+=vec3(.62,.07,.42)*pow(f1,2.2)*g1*lejos*.95+vec3(1.,.42,.50)*pow(f1,6.)*g1*lejos*.85;
+  c+=vec3(.03,.30,.48)*pow(f2,2.)*g2*lejos*.95+vec3(.30,.95,.95)*pow(f2,6.5)*g2*lejos*.65;
+  c+=vec3(.22,.10,.62)*pow(fg(q*1.2+33.),2.4)*.55*lejos;
+  // la vía: luz de millones de estrellas y vetas de polvo
+  float gr=fg(v*9.+w2*2.),gf=fg(v*24.+7.);vec3 lu=mix(vec3(.50,.58,.98),vec3(1.,.80,.56),smoothstep(.05,.85,nuc));
+  c+=lu*vi*(.22+.75*gr)*(.55+.75*gf)*mix(.60,1.25,nuc);c+=vec3(1.,.70,.40)*pow(nuc,2.2)*exp(-pow(al2/.16,2.))*.55;c+=vec3(1.,.92,.78)*pow(nuc,7.)*exp(-pow(al2/.10,2.))*.45;
+  float ve=cr(v*3.1+vec3(w2*1.4)+17.),vt=smoothstep(.40,.86,ve*.72+fg(v*7.+w1*3.)*.55)*exp(-pow((al2+.018)/(an*.72),2.));
+  c=mix(c,c*vec3(.20,.12,.11)+vec3(.030,.012,.010),vt*.90);
+  {float h=fg(v*6.5+w1*2.+40.);c+=vec3(1.,.30,.46)*smoothstep(.50,.80,h)*pow(cr(v*13.+h*2.),1.8)*vf*(1.-vt*.7)*1.05;}
+  // estrellas de muchos tamaños, más juntas dentro de la vía
+  float de=vi*(.35+gr)*(1.-vt*.85);c+=astrosG(v,300.,.20+.55*de,0.,1.)*(.42+.5*de);c+=astrosG(v,170.,.14+.24*de,0.,2.)*.95;c+=astrosG(v,70.,.085+.07*de,0.,3.)*1.5;
+  c+=espiral(v,normalize(vec3(-.58,.56,.59)),normalize(vec3(.35,.8,.3)),.44,.50)*1.25;c+=espiral(v,normalize(vec3(.90,.42,-.14)),normalize(vec3(-.3,.5,.9)),.055,.30)*.9;
+  c=mundoG(c,v,normalize(vec3(.46,.36,.81)),.145,vec3(.72,.40,.20),vec3(.96,.80,.58),vec3(1.,.90,.72),1.,21.,1.);
+  c=mundoG(c,v,normalize(vec3(-.66,.40,-.64)),.088,vec3(.04,.16,.38),vec3(.16,.40,.30),vec3(.88,.96,1.),0.,8.3,0.);
+  c=mundoG(c,v,normalize(vec3(.40,.66,-.62)),.030,vec3(.42,.16,.50),vec3(.80,.42,.72),vec3(1.,.80,.96),1.,33.,0.);
+  // resplandor de la ciudad en el horizonte
+  float y=max(v.y,0.);c+=mix(vec3(.50,.13,.40),vec3(.09,.28,.50),smoothstep(-.7,.7,v.x))*exp(-y*9.)*.42+vec3(.95,.48,.26)*exp(-y*20.)*.20;
+  c=c*.90;c=c/(1.+max(max(c.r,c.g),c.b)*.22);return pow(max(c,0.),vec3(1.05));}
 void main(){vec3 v=normalize(d),c;float y=v.y,so=max(dot(v,uD),0.);
-  if(w<.5){
-    float w1=fb(v*2.1+3.),a=fb(v*2.6+w1*2.2),b=fb(v*4.7-w1*1.7+9.);vec3 eje=normalize(vec3(.35,.72,-.6));float ba=exp(-pow(dot(v,eje)*2.6,2.));
-    c=mix(vec3(.012,.016,.05),vec3(.05,.035,.12),smoothstep(-.2,.8,y));c+=vec3(.42,.10,.50)*pow(smoothstep(.36,.82,a),1.6)*(.35+ba);c+=vec3(.06,.30,.52)*pow(smoothstep(.40,.85,b),1.5)*(.45+ba*.8);
-    c+=vec3(.85,.38,.22)*pow(smoothstep(.52,.86,a*b*2.1),2.)*ba*.8;c+=vec3(.30,.26,.38)*ba*(.25+.75*smoothstep(.3,.75,fb(v*8.)))*.55;c*=1.-.62*ba*smoothstep(.48,.72,fb(v*6.3+20.));c+=estrellas(v,ba);
-    c+=mix(vec3(.55,.12,.42),vec3(.10,.30,.48),smoothstep(-.6,.6,v.x))*exp(-max(y,0.)*7.)*.75;
+  if(w<.5){c=galaxia(v);
   }else if(w<1.5){ // atardecer con nubes doradas y un anillo roto
     c=mix(vec3(1.,.62,.30),vec3(.24,.36,.66),smoothstep(-.02,.62,y));c=mix(c,vec3(.98,.46,.28),exp(-abs(y-.04)*9.)*.55);c+=vec3(1.,.75,.4)*(pow(so,6.)*.35+pow(so,90.)*.8+smoothstep(.9993,.9997,so)*3.);
     vec3 q=v/(abs(y)+.16);float n=fb(vec3(q.xz*.75,1.)),n2=fb(vec3(q.xz*.75+uD.xz*.16,1.)),k=smoothstep(.44,.74,n)*smoothstep(-.02,.1,y),lu=clamp((n-n2)*3.2+.55,0.,1.);
@@ -867,9 +889,18 @@ const matTornado=(c,c2)=>new THREE.ShaderMaterial({uniforms:{uT,c:{value:new THR
   fragmentShader:RUIDO+`uniform float uT,a;uniform vec3 c,c2;varying vec2 u;varying vec3 vN,vW;void main(){float g=u.x*6.2832-mod(uT,62.8319)*6.+u.y*7.+.6*sin(uT*1.7+u.y*4.);vec3 q=vec3(cos(g)*1.7,sin(g)*1.7,u.y*3.2-uT*1.3);float n=n3(q)*.6+n3(q*vec3(2.6,2.6,1.4)+4.)*.4,v=cameraPosition==vW?0.:length(cameraPosition-vW),k=pow(abs(dot(normalize(vN),(cameraPosition-vW)/v)),.7);
     float s=smoothstep(.42,.8,n)*k*smoothstep(1.,.72,u.y)*smoothstep(0.,.05,u.y)*smoothstep(.8,4.,v)*a;vec3 o=mix(c,c2,smoothstep(.45,.9,n3(q*1.7+9.)))+vec3(1.)*pow(smoothstep(.62,.92,n),3.)*.7;gl_FragColor=vec4(o*s,s*.62);}`});
 // Ola: agua translúcida con espuma en la cresta y reflejo del cielo
-const matOla=new THREE.ShaderMaterial({uniforms:{...U,a:{value:1}},transparent:true,side:THREE.DoubleSide,vertexShader:'uniform float uT;varying vec2 u;varying vec3 vN,vW;void main(){u=uv;vec3 p=position;p.y+=sin(p.x*1.7+uT*6.)*.13*uv.y;p.z+=cos(p.x*2.3+uT*5.)*.12;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader:PRECI+RUIDO.replace('precision highp float;','')+`uniform samplerCube uEa;uniform vec3 uSol[2],uCs[2];uniform float uT,a;varying vec2 u;varying vec3 vN,vW;void main(){vec3 v=cameraPosition-vW;float d=length(v);v/=d;vec3 N=normalize(vN);if(dot(N,v)<0.)N=-N;float n=fb(vec3(vW.xz*1.6,u.y*4.-uT*3.));N=normalize(N+(n-.5)*.7);float f=pow(1.-max(dot(N,v),0.),3.);vec3 e=textureLod(uEa,reflect(-v,N),1.5).rgb;
-    vec3 c=mix(vec3(.01,.13,.27),vec3(.05,.48,.62),u.y*.8+n*.25)*(.8+uCs[0]*.8)+e*(f*.9+.08);float es=smoothstep(.62,.95,u.y+(n-.5)*.7)+smoothstep(.66,.78,fb(vec3(vW.xz*3.,uT*1.5)))*.55+smoothstep(.14,.0,u.y+(n-.5)*.2)*.8;c=mix(c,vec3(.92,.97,1.),clamp(es,0.,1.));gl_FragColor=vec4(c,(.80+.2*clamp(es,0.,1.))*smoothstep(.4,2.2,d)*smoothstep(.0,.06,u.x)*smoothstep(1.,.94,u.x)*a);}`});
+// Marea: agua con cuerpo. Refleja el cielo, se ve turquesa a contraluz, le corren vetas de luz y rompe en espuma
+const matOla=new THREE.ShaderMaterial({uniforms:{...U,a:{value:1}},transparent:true,side:THREE.DoubleSide,vertexShader:'uniform float uT;varying vec2 u;varying vec3 vN,vW;void main(){u=uv;vec3 p=position;float k=uv.y;p.y+=(sin(p.x*1.3+uT*5.)*.16+sin(p.x*3.1-uT*7.)*.06)*k;p.z+=cos(p.x*1.9+uT*4.)*.16*k+sin(p.x*.8+uT*2.1)*.22*k*k;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:PRECI+RUIDO.replace('precision highp float;','')+`uniform samplerCube uEa;uniform vec3 uCs[2];uniform float uT,a;varying vec2 u;varying vec3 vN,vW;
+  float ca(vec2 p){float s=0.;for(int i=0;i<2;i++){vec2 q=p+.55*sin(p.yx*1.7+uT*(1.1+float(i)*.5));s+=pow(1.-abs(sin(q.x*1.6)*sin(q.y*1.5+.6)),9.);p=mat2(.8,.6,-.6,.8)*p*1.35+1.7;}return s;}
+  void main(){vec3 v=cameraPosition-vW;float d=length(v);v/=d;vec3 N=normalize(vN);if(dot(N,v)<0.)N=-N;
+    vec2 q=vec2(u.x*14.,u.y*5.-uT*1.7);float n=n3(vec3(q*1.3,uT)),n2=n3(vec3(q*3.1+4.,uT*1.6)),n3b=fb(vec3(u.x*26.,u.y*7.-uT*2.6,uT*.7));N=normalize(N+vec3(n-.5,(n2-.5)*.6,n2-.5)*.85);
+    float f=.05+.95*pow(1.-max(dot(N,v),0.),4.);vec3 e=textureLod(uEa,reflect(-v,N),.6).rgb;
+    float gr=smoothstep(.05,.9,u.y),luz=pow(gr,1.6)*(.55+.45*n);vec3 c=mix(vec3(.004,.05,.11),vec3(.02,.30,.42),gr)+vec3(.05,.62,.60)*luz*.75;c*=.75+uCs[0]*1.2;c+=vec3(.35,.95,.90)*ca(q*.9)*(.10+.30*gr);c+=e*f*1.5;
+    vec3 h=normalize(v+normalize(vec3(.4,.8,.3)));c+=vec3(.9,.97,1.)*pow(max(dot(N,h),0.),90.)*1.6;
+    float cr=smoothstep(.66,1.02,u.y+(n3b-.5)*.75),pie=smoothstep(.20,.0,u.y+(n3b-.5)*.30),hi=smoothstep(.60,.76,n3b)*smoothstep(.25,.75,u.y)*.55,es=clamp(cr+pie*.85+hi,0.,1.);
+    c=mix(c,vec3(.80,.92,1.)*(.72+.35*n2)+vec3(.05,.16,.20),es);c=c/(1.+c*.16);
+    gl_FragColor=vec4(c,(.84+.16*es)*smoothstep(.4,2.2,d)*smoothstep(.0,.05,u.x+(n3b-.5)*.05)*smoothstep(1.,.95,u.x-(n3b-.5)*.05)*(1.-smoothstep(.93,1.,u.y+(n3b-.5)*.22)*.75)*a);}`});
 // Escudo: celdas hexagonales; las que reciben el golpe se encienden y la onda se propaga
 const matEscudo=(c)=>new THREE.ShaderMaterial({uniforms:{uT,c:{value:new THREE.Color(c)},h:{value:[0,1,2,3].map(()=>new THREE.Vector4(0,0,1,9))},vi:{value:1},na:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
   vertexShader:'varying vec3 vO,vN,vW;void main(){vO=normalize(position);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
@@ -902,7 +933,7 @@ const geoEscama=(()=>{ // tramo de cuerpo de dragón: placa que se monta sobre l
   const cre=new THREE.ConeGeometry(.44,1.0,8,4).translate(0,.5,0),p=cre.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setXYZ(i,p.getX(i)*.17*(1-y*.3),y*.92+.52,p.getZ(i)-y*y*.85-.05);}cre.computeVertexNormals();mete(cre,(x,y)=>{const k=.42+Math.max(0,y-.7)*.9;return [k*1.5,k,k];});
   for(const s of [-1,1]){const e=new THREE.ConeGeometry(.12,.62,6,2).translate(0,.31,0);e.rotateX(-1.0);e.rotateZ(-s*1.15);e.translate(s*.64,.10,-.25);mete(e,()=>[1.9,1.6,1.35]);}
   const g=new THREE.BufferGeometry();[['position',0],['normal',3],['color',6]].forEach(([n,o])=>g.setAttribute(n,new THREE.Float32BufferAttribute(L.flatMap(v=>v.slice(o,o+3)),3)));return g;})();
-const geoOla=(()=>{const g=new THREE.PlaneGeometry(1,1,30,12),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),v=p.getY(i)+.5,a=v*2.5,an=1-Math.pow(Math.abs(x*2),3)*.75;p.setXYZ(i,x*11,(Math.sin(a*.72)*2.6*Math.min(1,v*1.4)+v*.5)*an,(-Math.cos(a*1.05)*1.5*v+1.2*(1-v)+(v>.72?-(v-.72)*3.4:0))*an+(1-an)*1.2);}g.computeVertexNormals();return g;})();
+const geoOla=(()=>{const g=new THREE.PlaneGeometry(1,1,40,16),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),v=p.getY(i)+.5,a=v*2.5,an=1-Math.pow(Math.abs(x*2),3)*.75;p.setXYZ(i,x*11,(Math.sin(a*.72)*2.6*Math.min(1,v*1.4)+v*.5)*an,(-Math.cos(a*1.05)*1.5*v+1.2*(1-v)+(v>.72?-(v-.72)*3.4:0))*an+(1-an)*1.2);}g.computeVertexNormals();return g;})();
 // Púa de cristal: prisma de seis caras con punta tallada, compartida por todas
 const geoPua=(()=>{const g=new THREE.LatheGeometry([[.001,-1],[.55,-1],[.70,-.1],[.58,.48],[.16,.93],[.001,1]].map(q=>new THREE.Vector2(...q)),6).toNonIndexed(),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setXYZ(i,p.getX(i)+.05*Math.max(0,y),y,p.getZ(i)*.86);}g.computeVertexNormals();return g;})();
 const geoGira=[0,1,2].map(i=>geoPiedra(1,i));
