@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Comprueba que una rama solo cambie archivos de su area.  areas.py [rama] [base]"""
 import subprocess,sys
-G='01_motor_y_materiales 02_ciudad 03_cuerpos 05_modelos_armas 14_autos 16_universos'
+G='01_motor_y_materiales 02_ciudad 03_cuerpos 05_modelos_armas 14_autos 14b_luz_volumetrica 16_universos'
 M='04_movimiento 06_armas_y_objetos 09_telaranas_y_baston 11b_paneles_y_sandbox 13_partidas_y_camara 15_herramientas_y_red 17_objetos_de_universo 19_municion'
-P='07_sonido 08_elementos_y_superficies 10_impactos 11_textos_de_ayuda 12_hechizos 18_habilidades'
+P='07_sonido 08_elementos_y_superficies 10_impactos 11_textos_de_ayuda 11c_poderes_vivos 12_hechizos 18_habilidades'
 D={}
 for a,l in(('graficos',G),('mecanicas',M),('poderes',P)):
     for n in l.split():D['fuente/codigo/%s.js'%n]=a
