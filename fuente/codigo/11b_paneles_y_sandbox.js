@@ -427,15 +427,14 @@ function pasoPanel(dt){
 // ===================================================================
 //  INVENTARIO · medio anillo a la altura del pecho, con tres casillas. Un toque de B o Y lo abre; mantener sigue abriendo la rueda.
 //  Se elige tocando con la mano: con algo en la mano, lo guarda o lo cambia; con la mano vacía, lo saca. Aspecto: TEMA
-//  Qué guarda cada casilla: {tipo:'arma',a} · {tipo: un poder,listo} · {tipo:'fruta'} · {tipo:'nucleo',base,pulsos,bebe}
+//  Qué guarda cada casilla: {tipo:'arma',a} · {tipo: un poder,listo} · {tipo:'fruta'}
 // ===================================================================
 const MOCHILA=9; // a.funda de un arma guardada aquí: los demás la ven como enfundada y nadie más puede tomarla
-const NARMA2={pistola:'Pistola',escopeta:'Escopeta',metralleta:'Metralleta',cohete:'Lanzacohetes',espada:'Espada',martillo:'Martillo',baston:'Bastón'},NNUC={aire:'Aire',fuego:'Fuego',agua:'Agua',tierra:'Tierra'},CNUC={aire:'#9fe8ff',fuego:'#ff7a2a',agua:'#3f9dff',tierra:'#c9a063'};
+const NARMA2={pistola:'Pistola',escopeta:'Escopeta',metralleta:'Metralleta',cohete:'Lanzacohetes',espada:'Espada',martillo:'Martillo',baston:'Bastón'};
 // Qué dice una casilla: nombre, lo que queda, barra de 0 a 1, icono y color
 function fichaInv(o){
   if(!o)return {n:'Libre',t:'',v:null,i:'mano',c:'#8b94a2',e:'normal'};
   if(o.tipo==='fruta')return {n:'Fruta',t:'+60 de vida',v:null,i:'objeto',c:'#e8334f',e:'normal'};
-  if(o.tipo==='nucleo')return {n:'Núcleo de '+(NNUC[o.base]||o.base),t:o.pulsos+' / 6 pulsos',v:o.pulsos/6,i:'poder',c:CNUC[o.base]||'#ffffff',e:o.pulsos<1&&o.bebe>1?'agotado':'normal'};
   if(o.tipo==='arma'){const a=o.a,t=a.tipo,F=FUEGO[t],N=NUEVO[t];
     if(F){const r=quedan(t);return {n:NARMA2[t],t:a.n+' / '+(r>900?'∞':r),v:a.n/F.cap,i:'arma',c:F.c,e:a.n<1&&r<1?'agotado':'normal'};}
     if(t==='baston')return {n:NARMA2[t],t:Math.round(mana)+' / 100',v:mana/100,i:'herramienta',c:'#5fb4ff',e:'normal'};
@@ -464,11 +463,10 @@ const cajaMini=new Map();
 function miniDe(o){
   if(o.tipo==='arma'){const a=o.a;let c=cajaMini.get(a.tipo);if(!c){const q=modelo(a.tipo),b=new THREE.Box3().setFromObject(q),t=b.getSize(new V());c={k:.118/Math.max(t.x,t.y,t.z),c:b.getCenter(new V()),lado:Math.max(t.z,t.y)>t.x};cajaMini.set(a.tipo,c);}return {a,obj:a.obj,...c};}
   if(o.tipo==='fruta'){const q=frutas[0].obj.clone();q.visible=true;q.rotation.set(0,0,0);return {obj:q,k:.30,c:new V(0,.02,0),propia:true};}
-  if(o.tipo==='nucleo'&&typeof geoNucleo==='function'){const q=new THREE.Mesh(geoNucleo(o.base),matNucleo(CNUC[o.base]||'#ffffff'));return {obj:q,k:.042,c:new V(),propia:true,suya:true};}
-  const q=new THREE.Mesh(geoOrbeMini,matEnergia(o.tipo==='nucleo'?CNUC[o.base]||'#ffffff':COLOR[o.tipo]||'#ffffff'));return {obj:q,k:.036,c:new V(),propia:true};
+  const q=new THREE.Mesh(geoOrbeMini,matEnergia(COLOR[o.tipo]||'#ffffff'));return {obj:q,k:.036,c:new V(),propia:true};
 }
 const geoOrbeMini=new THREE.IcosahedronGeometry(1,3),_aE=new THREE.Euler(),_aQ=new THREE.Quaternion();
-function quitarMini(i){const M=AN.mini[i];if(!M)return;AN.mini[i]=null;if(M.propia){scene.remove(M.obj);if(M.suya)M.obj.material.dispose();}else{if(M.a.peso)M.a.peso.quieta=false;M.obj.scale.setScalar(1);if(M.a.funda===MOCHILA)M.obj.visible=false;}}
+function quitarMini(i){const M=AN.mini[i];if(!M)return;AN.mini[i]=null;if(M.propia)scene.remove(M.obj);else{if(M.a.peso)M.a.peso.quieta=false;M.obj.scale.setScalar(1);if(M.a.funda===MOCHILA)M.obj.visible=false;}}
 function ponerMinis(k){
   inv.forEach((o,i)=>{let M=AN.mini[i];if(M&&M.de!==o){quitarMini(i);M=null;}if(!o||k<.05){if(M)quitarMini(i);return;}if(!M){M=AN.mini[i]={...miniDe(o),de:o};if(M.propia)scene.add(M.obj);}
     const C=AN.cen[i],S=AN.va[i],e=M.k*k*(AN.cual===i?1.14:1);M.obj.visible=true;M.obj.scale.setScalar(e);
@@ -480,18 +478,15 @@ function abrirAnillo(m){if(bloqueado())return avisaBloqueo();AN.on=true;AN.t=0;A
 function cerrarAnillo(mudo){if(!AN.on)return;AN.on=false;AN.cual=-1;if(!mudo)son('cierra',null,.7);}
 const tocarB=m=>AN.on?cerrarAnillo():abrirAnillo(m);
 // ---- Guardar, sacar y cambiar ----
-const conNucleos=()=>typeof ponerNucleo==='function';
-function loDeMano(m){return m.arma?{tipo:'arma',a:m.arma}:m.poder?{tipo:m.poder,listo:m.listo}:conNucleos()&&m.nuc?{tipo:'nucleo',base:m.nuc.base,pulsos:m.nuc.pulsos,bebe:m.nuc.bebe}:null;}
+function loDeMano(m){return m.arma?{tipo:'arma',a:m.arma}:m.poder?{tipo:m.poder,listo:m.listo}:null;}
 function guardarArma(a){a.dueno=null;a.funda=MOCHILA;a.re=null;a.quieto=a.flota=false;a.vel.set(0,0,0);a.patada=0;a.obj.visible=false;}
-function dejaMano(m,o){if(o.tipo==='arma'){const a=m.arma;vaciarMano(m);guardarArma(a);}else if(o.tipo==='nucleo')ponerNucleo(m,null);else soltarPoder(m);}
-function aMano(m,o){if(o.tipo==='arma'){const a=o.a;a.obj.scale.setScalar(1);a.obj.visible=true;a.obj.position.copy(posMano(m));tomar(m,a);}else if(o.tipo==='nucleo')ponerNucleo(m,{base:o.base,pulsos:o.pulsos,bebe:o.bebe});else cargarPoder(m,{tipo:o.tipo,listo:o.listo,obj:{}});}
+function dejaMano(m,o){if(o.tipo==='arma'){const a=m.arma;vaciarMano(m);guardarArma(a);}else soltarPoder(m);}
+function aMano(m,o){if(o.tipo==='arma'){const a=o.a;a.obj.scale.setScalar(1);a.obj.visible=true;a.obj.position.copy(posMano(m));tomar(m,a);}else cargarPoder(m,{tipo:o.tipo,listo:o.listo,obj:{}});}
 function usarCasilla(m,i){ // devuelve si pasó algo
   let o=inv[i];const no=t=>{avisar(t);son('error');pulso(m,.3,40);return false;};if(m.disco||m.habOn||m.lleva||m.jalaC||m.apoyo||m.ing)return no('Esa mano está ocupada');
   if(m.arma?.tipo==='tabla'&&tabla.t>0)return no('Bájate de la tabla primero');
   if(o?.tipo==='fruta'){if(vida>=250)return no('Ya tienes la vida completa');inv[i]=null;curar(60);son('bebe');pulso(m,.5,60);marcador();return true;}
-  // el núcleo vive en la muñeca: se cambia con su casilla sin soltar lo que llevas en la mano
-  if(o?.tipo==='nucleo'){if(!conNucleos())return no('Este núcleo todavía no se puede usar');const q=m.nuc?{tipo:'nucleo',base:m.nuc.base,pulsos:m.nuc.pulsos,bebe:m.nuc.bebe}:null;quitarMini(i);inv[i]=q;aMano(m,o);son('toma');pulso(m,.6,60);marcador();return true;}
-  const h=loDeMano(m);if(!h&&!o)return no('Esa casilla está libre');if(h?.tipo==='nucleo'&&o){aMano(m,(quitarMini(i),inv[i]=null,o));son('toma');pulso(m,.6,60);marcador();return true;}
+  const h=loDeMano(m);if(!h&&!o)return no('Esa casilla está libre');
   quitarMini(i);inv[i]=null;if(h)dejaMano(m,h);if(o)aMano(m,o);inv[i]=h;sel=i;son(o?'toma':'guarda');pulso(m,.6,60);if(h&&!o)avisar('Guardado: '+fichaInv(h).n);marcador();return true;
 }
 function tirarCasilla(i){const o=inv[i];if(!o)return;quitarMini(i);inv[i]=null;if(o.tipo==='arma'){const a=o.a;a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);a.obj.position.copy(delante(.6)).setY(cabeza().y-.3);a.vel.set(0,1,0);}marcador();}
