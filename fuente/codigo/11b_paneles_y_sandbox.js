@@ -37,7 +37,7 @@ function montar(modo){
   else if(modo==='sonido'){panel.w=900;panel.h=896;const f=[['vol','General'],...Object.entries(CATS).map(([k,[n]])=>[k,n])];L=[];f.forEach(([k,n],i)=>{const y=92+i*66;L.push({k:'sMenos',t:k,n:'–',c:'#9aa4b8',x:470,y,w:90,h:56},{k:'sMas',t:k,n:'+',c:'#7fe9ff',x:780,y,w:90,h:56});});L.push({k:'sNormal',n:'Valores normales',c:'#ffe27a',x:30,y:800,w:410,h:72},{k:'volver',n:'Volver',c:'#9aa4b8',x:460,y:800,w:410,h:72});}
   else if(modo==='pausa'){panel.w=900;panel.h=896;L=col([{k:'cerrar',n:'Continuar',c:'#7fe9ff'},partida.on&&partida.fase!=='fin'?{k:'acabar',n:'Terminar partida',c:'#ff8a1f',off:!libre}:{k:'ronda',n:'Reiniciar ciudad',c:'#ff8a1f',off:!libre},sandbox?{k:'salirSandbox',n:'Salir del sandbox',c:'#ff8a1f',off:!mando0()}:{k:'modos',n:'Elegir modo',c:'#3a9bff',off:!libre},sandbox?{k:'verobj',n:'Herramientas',c:'#37b24d'}:{k:'versonido',n:'Sonido',c:'#ff9ae8'},{k:'verinv',n:'Inventario',c:'#a43cff',off:bloqueado()},{k:'verguia',n:'Guía de objetos',c:'#ffe27a'},{k:'vertuto',n:'Ver tutorial',c:'#ffe27a',off:!!con||partida.on},sandbox?{k:'versonido',n:'Sonido',c:'#ff9ae8'}:null,
       {k:'giro',n:'Giro: '+(conf.giro?conf.giro+' grados':'suave'),c:'#9aa4b8'},{k:'graf',n:'Gráficos: '+CAL[conf.graf].n,c:'#ff9ae8'},{k:'asist',n:'Ayuda de telaraña: '+['no','suave','alta'][conf.asist],c:'#39d5ff'},{k:'angA',n:'Ángulo del arma: '+(conf.angA??12)+'°',c:'#ffb04a'},{k:'hap',n:'Vibración: '+(conf.hap?conf.hap>.6?'fuerte':'sutil':'no'),c:'#39d5ff'},{k:'vineta',n:'Reducir mareo: '+(conf.vineta?'sí':'no'),c:'#9aa4b8'},hayP12?{k:'p12',n:'Armas de fuego: '+(usaP12()?'nuevas':'anteriores'),c:'#ffb04a'}:null,{k:'salir',n:'Salir de VR',c:'#ff6a7a'}].filter(Boolean),30,114,414,96,2);}
-  else if(modo==='inventario'){panel.w=1080;panel.h=600;L=[...inv.map((o,i)=>({k:'casilla',i,n:o?NOMBRE[o.tipo]:'Libre',sub:o?DESC[o.tipo]:'Guarda algo con B o Y',c:o?(COLOR[o.tipo]||'#e8334f'):'#46506f',x:30+i*345,y:110,w:330,h:270})),
+  else if(modo==='inventario'){panel.w=1080;panel.h=600;L=[...inv.map((o,i)=>({k:'casilla',i,n:fichaInv(o).n,sub:o?DESC[o.tipo]||fichaInv(o).t:'Abre el anillo con B o Y y toca una casilla',c:o?fichaInv(o).c:'#46506f',x:30+i*345,y:110,w:330,h:270})),
       ...inv.map((o,i)=>({k:'tirar',i,n:o?'Tirar':'',c:'#ff6a7a',x:30+i*345,y:392,w:330,h:70,off:!o})),{k:'volver',n:'Volver',c:'#9aa4b8',x:30,y:490,w:500,h:80},{k:'cerrar',n:'Continuar jugando',c:'#7fe9ff',x:550,y:490,w:500,h:80}];}
   else if(modo==='guia'){panel.w=1300;panel.h=880;L=[{k:'pag',d:-1,n:'Anterior',c:'#9aa4b8',x:30,y:790,w:300,h:70,off:panel.pag===0},{k:'pag',d:1,n:'Siguiente',c:'#7fe9ff',x:350,y:790,w:300,h:70,off:panel.pag===GUIA.length-1},{k:'volver',n:'Volver',c:'#9aa4b8',x:970,y:790,w:300,h:70}];}
   else if(modo==='tutorial'){panel.w=940;panel.h=600;const u=tuto.i===PASOS.length-1;L=[{k:'tant',n:'Anterior',c:'#9aa4b8',x:24,y:508,w:176,h:70,off:tuto.i===0},{k:'tsig',n:u?'Terminar':'Siguiente',c:'#7fe9ff',x:212,y:508,w:220,h:70},{k:'taqui',n:'Traer aquí',c:'#ffe27a',x:444,y:508,w:220,h:70},{k:'tsaltar',n:'Saltar tutorial',c:'#ff8a1f',x:676,y:508,w:240,h:70}];}
@@ -251,7 +251,7 @@ function limpiarCreado(){vaciarObra();[...zonas].forEach(z=>quitarZona(z));hechi
   temporales.forEach(t=>{scene.remove(t.o);if(cajas.includes(t.b))quitarCaja(t.b);});temporales.length=0;for(const b of cajas.filter(b=>b.trozo&&!b.edif&&!originales.some(o=>o.containsPoint(b.getCenter(new V())))))quitarCaja(b);autosX.forEach(e=>{const i=entorno.indexOf(e);if(i>=0)entorno.splice(i,1);});autosX.length=0;limpiarCosas();limpiarNuevos();limpiarSup();escombros.length=parts.length=0;avisar('Todo limpio');}
 function tirosContraMi(n,hechizo){for(let i=0;i<n;i++)luego(.6+i*(hechizo?1.1:.55),()=>{const c=cabeza(),a=giroCuerpo()+(Math.random()-.5)*.7,o=c.clone().add(new V(-Math.sin(a)*13,.4,-Math.cos(a)*13)),d=c.clone().sub(o).normalize();if(rayar(o,d,12.4))o.copy(c).addScaledVector(d,-5);fogonazo(o,'#ff4d5e',4,8);if(hechizo){lanzar('fuego',o,d.multiplyScalar(14),true,false,true);const q=proyectiles[proyectiles.length-1];q.eqB=99;q.dano=25;son('lanza_fuego',o);}else{const b=new THREE.Mesh(balaGeo,matBalaE);b.position.copy(o);scene.add(b);balas.push({obj:b,vel:d.multiplyScalar(30),vida:2.5,ajena:true,hostil:true,eqB:99,dano:15});son('pistola',o);}});}
 function salirSandbox(){if(mando0())enviar({t:'sb',on:0});tuto.on=false;sandbox=false;lunaT=reboteT=0;probar.inv=false;modoBots.quietos=modoBots.manso=false;mundo.auto=true;ronda();bots.forEach(revivir);}
-function entrarSandbox(){if(mando0())enviar({t:'sb',on:1});cancelarPartida();sandbox=true;conRunas=false;botsOn=true;ronda();cartel.visible=true;}
+function entrarSandbox(){if(mando0())enviar({t:'sb',on:1});cancelarPartida();sandbox=true;conRunas=false;botsOn=true;modoBots.manso=true;ronda();cartel.visible=true;} // los centinelas empiezan tranquilos: se activan en Pruebas › Atacan
 // devuelve: true = sigue abierto (ya redibujó), 'cierra' = cerrar, false = no es mío
 function elegir18(m,c){
   const k=c.k;
@@ -385,8 +385,8 @@ function elegir(m,c){
   else if(k==='volver')return cambiarPanel('pausa');
   else if(k==='pag'){panel.pag+=c.d;return montar('guia');}
   else if(k==='vertuto')return empezarTutorial();
-  else if(k==='casilla'){if(inv[c.i]){sel=c.i;sacar(m,c.i);}return montar('inventario');}
-  else if(k==='tirar'){inv[c.i]=null;marcador();return montar('inventario');}
+  else if(k==='casilla'){if(inv[c.i]){sel=c.i;usarCasilla(m,c.i);}return montar('inventario');}
+  else if(k==='tirar'){tirarCasilla(c.i);return montar('inventario');}
   else if(k==='tant'){pasoTutorial(tuto.i-1);return;}
   else if(k==='tsig'){tuto.i===PASOS.length-1?terminarTutorial():pasoTutorial(tuto.i+1);return;}
   else if(k==='taqui'){traerTutorial();return;}
@@ -405,7 +405,7 @@ const PASOS=[
   {t:'Combinar poderes',b:['gatillo'],prep:()=>{const f=new V(0,0,-9).applyAxisAngle(ARRIBA,giroCuerpo()).add(cabeza());crearZona('agua',suelo(f),3.5);const m=der();vaciarMano(m);cargarPoder(m,{tipo:'rayo',obj:{},listo:true});},d:['Los poderes cambian el suelo: moja, congela, quema. Si otro elemento lo toca, reacciona y se propaga.','Hay agua delante de ti y tienes un rayo listo.'],meta:'lanza el rayo sobre el agua',ok:()=>tuto.combo},
   {t:'Disco de luz',b:['agarre'],prep:()=>{manos.forEach(vaciarMano);disco.tiene=true;disco.usos=3;guardarDisco();marcador();},d:['El disco se recoge en la ciudad y queda en tu espalda. Lleva la mano detrás del hombro y mantén el agarre.','Lánzalo con un gesto y suelta el agarre. También sale recto con el gatillo.','Cierra la mano justo cuando vuelve: atrapada perfecta.'],meta:'lanza el disco',ok:()=>disco.est==='vuela'||disco.est==='vuelve'},
   {t:'Habilidades',b:['ax','by'],prep:()=>{manos.forEach(vaciarMano);limpiarHab();tuto.rueda=false;},d:['Cada mano tiene una habilidad: la ves en el reloj de la muñeca. Úsala con A o con X. Mantén el botón para apuntar y suelta.','Mantén B o Y: se abre la rueda. Mueve la mano hacia la que quieras y suelta.'],meta:'abre la rueda y elige una',ok:()=>tuto.rueda},
-  {t:'Inventario',hud:true,b:['by'],prep:()=>{const m=der();if(!m.poder){vaciarMano(m);cargarPoder(m,{tipo:'hielo',obj:{},listo:true});}},d:['Un toque de B o Y guarda lo que tienes en la mano. Púlsalo otra vez con la mano vacía para sacarlo.','Stick izquierdo a los lados: elegir casilla.'],meta:'guarda el poder',ok:()=>inv.some(Boolean)},
+  {t:'Inventario',hud:true,b:['by'],prep:()=>{const m=der();if(!m.poder){vaciarMano(m);cargarPoder(m,{tipo:'hielo',obj:{},listo:true});}},d:['Un toque de B o Y abre el inventario a la altura de tu pecho. Toca una casilla libre y guardas lo que llevas.','Con la mano vacía, toca una casilla y lo sacas. Otro toque de B o Y lo cierra.'],meta:'guarda el poder',ok:()=>inv.some(Boolean)},
   {t:'Menús',b:['stick'],d:['Mantén apretado el stick izquierdo: PAUSA, con inventario, reinicio y guía de cada objeto.','Clic corto en el stick izquierdo: panel del sandbox, con pestañas para probarlo todo.','¡Listo! Al terminar se abre el sandbox: un panel con todo para probar.']}
 ];
 const bajaTuto=()=>PASOS[tuto.i].hud?-.42:-.05; // en el paso del inventario deja ver el marcador
@@ -424,4 +424,96 @@ function pasoPanel(dt){
   if((tuto.lejos>.3||tuto.fuera>4)&&vel.lengthSq()<9)traerTutorial();
 }
 
+// ===================================================================
+//  INVENTARIO · medio anillo a la altura del pecho, con tres casillas. Un toque de B o Y lo abre; mantener sigue abriendo la rueda.
+//  Se elige tocando con la mano: con algo en la mano, lo guarda o lo cambia; con la mano vacía, lo saca. Aspecto: TEMA
+//  Qué guarda cada casilla: {tipo:'arma',a} · {tipo: un poder,listo} · {tipo:'fruta'} · {tipo:'nucleo',base,pulsos,bebe}
+// ===================================================================
+const MOCHILA=9; // a.funda de un arma guardada aquí: los demás la ven como enfundada y nadie más puede tomarla
+const NARMA2={pistola:'Pistola',escopeta:'Escopeta',metralleta:'Metralleta',cohete:'Lanzacohetes',espada:'Espada',martillo:'Martillo',baston:'Bastón'},NNUC={aire:'Aire',fuego:'Fuego',agua:'Agua',tierra:'Tierra'},CNUC={aire:'#9fe8ff',fuego:'#ff7a2a',agua:'#3f9dff',tierra:'#c9a063'};
+// Qué dice una casilla: nombre, lo que queda, barra de 0 a 1, icono y color
+function fichaInv(o){
+  if(!o)return {n:'Libre',t:'',v:null,i:'mano',c:'#8b94a2',e:'normal'};
+  if(o.tipo==='fruta')return {n:'Fruta',t:'+60 de vida',v:null,i:'objeto',c:'#e8334f',e:'normal'};
+  if(o.tipo==='nucleo')return {n:'Núcleo de '+(NNUC[o.base]||o.base),t:o.pulsos+' / 6 pulsos',v:o.pulsos/6,i:'poder',c:CNUC[o.base]||'#ffffff',e:o.pulsos<1&&o.bebe>1?'agotado':'normal'};
+  if(o.tipo==='arma'){const a=o.a,t=a.tipo,F=FUEGO[t],N=NUEVO[t];
+    if(F){const r=quedan(t);return {n:NARMA2[t],t:a.n+' / '+(r>900?'∞':r),v:a.n/F.cap,i:'arma',c:F.c,e:a.n<1&&r<1?'agotado':'normal'};}
+    if(t==='baston')return {n:NARMA2[t],t:Math.round(mana)+' / 100',v:mana/100,i:'herramienta',c:'#5fb4ff',e:'normal'};
+    if(N){const c=a.cargas??N.usos;return {n:N.n,t:c>900?'Sin límite':c+(c===1?' uso':' usos'),v:c>900?null:c/N.usos,i:'herramienta',c:N.c,e:c<1?'agotado':'normal'};}
+    return {n:NARMA2[t]||t,t:'Lista',v:null,i:'herramienta',c:'#dfe8f0',e:'normal'};}
+  return {n:NOMBRE[o.tipo]||o.tipo,t:o.listo?'Listo para lanzar':'Un lanzamiento',v:null,i:'poder',c:COLOR[o.tipo]||'#ffffff',e:'normal'};
+}
+const AN={on:false,ab:new Muelle(0,3.4,1),yaw:0,t:0,cual:-1,mano:null,elige:-1,eT:0,clave:'',dentro:new Map(),mini:[null,null,null],va:[0,1,2].map(()=>({x:new Muelle(0,2.6,.4),z:new Muelle(0,2.6,.4)})),v:new V(),vl:new V(),r:.5,quieto:0},CARTA={w:.168,h:.196,an:.44,r:.50,y:-.33,px:340,py:400};
+{ // las tres casillas van en una sola malla y una sola textura
+  const C=CARTA,g=new THREE.BufferGeometry(),P=[],U=[],I=[];for(let i=0;i<3;i++){const b=P.length/3;for(const [x,y] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){P.push(x*C.w,y*C.h,0);U.push((i+x+.5)/3,y+.5);}I.push(b,b+1,b+2,b,b+2,b+3);}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);AN.base=Float32Array.from(P);
+  AN.v2=document.createElement('canvas');AN.v2.width=C.px*3;AN.v2.height=C.py;AN.tex=new THREE.CanvasTexture(AN.v2);AN.tex.anisotropy=4;AN.m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:AN.tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}));AN.m.renderOrder=8;AN.m.frustumCulled=false;AN.m.visible=false;scene.add(AN.m);AN.cen=[0,1,2].map(()=>({p:new V(),q:new THREE.Quaternion(),n:new V()}));
+}
+function pintarAnillo(){
+  const clave=inv.map((o,i)=>{const f=fichaInv(o);return [f.n,f.t,f.v===null?'':Math.round(f.v*40),f.e,AN.cual===i?1:0,AN.elige===i?1:0].join('|');}).join('~');if(clave===AN.clave)return;AN.clave=clave;
+  const g=AN.v2.getContext('2d'),C=CARTA,k=1.06;g.clearRect(0,0,C.px*3,C.py);
+  inv.forEach((o,i)=>{const f=fichaInv(o),x=i*C.px+14,y=14,w=C.px-28,h=C.py-28,cx=x+w/2,e=AN.elige===i?'elegido':AN.cual===i?'senalado':f.e;g.globalAlpha=o||e!=='normal'?.96:.80;const E=TEMA.placa(g,x,y,w,h,k,e);g.globalAlpha=1;
+    if(!o||f.e==='agotado')TEMA.dibujarIcono(g,f.e==='agotado'?'agotado':f.i,cx,y+h*(o?.20:.40),o?50:84,k,E.icono);
+    g.textAlign='center';TEMA.fuente(g,'boton',k);const esc=(t,yy,mx)=>{let z=parseInt(g.font.match(/(\d+)px/)[1]);while(g.measureText(t).width>mx&&z>19){z--;g.font=g.font.replace(/\d+px/,z+'px');}g.fillText(t,cx,yy);};
+    g.fillStyle=E.texto;esc(f.n,y+h*.665,w-30);if(f.t){TEMA.fuente(g,'cuerpo',k);g.fillStyle=e==='normal'?TEMA.color.suave:E.texto;esc(f.t,y+h*.775,w-30);}if(!o){TEMA.fuente(g,'nota',k);g.fillStyle=E.texto;esc('Toca para guardar',y+h*.775,w-30);}
+    if(f.v!==null)TEMA.barra(g,x+34,y+h*.87,w-68,k,Math.max(0,Math.min(1,f.v)),e);});
+  AN.tex.needsUpdate=true;
+}
+// Miniatura: el arma guardada se encoge y flota en su casilla; lo demás usa una figura pequeña
+const cajaMini=new Map();
+function miniDe(o){
+  if(o.tipo==='arma'){const a=o.a;let c=cajaMini.get(a.tipo);if(!c){const q=modelo(a.tipo),b=new THREE.Box3().setFromObject(q),t=b.getSize(new V());c={k:.118/Math.max(t.x,t.y,t.z),c:b.getCenter(new V()),lado:Math.max(t.z,t.y)>t.x};cajaMini.set(a.tipo,c);}return {a,obj:a.obj,...c};}
+  if(o.tipo==='fruta'){const q=frutas[0].obj.clone();q.visible=true;q.rotation.set(0,0,0);return {obj:q,k:.30,c:new V(0,.02,0),propia:true};}
+  if(o.tipo==='nucleo'&&typeof geoNucleo==='function'){const q=new THREE.Mesh(geoNucleo(o.base),matNucleo(CNUC[o.base]||'#ffffff'));return {obj:q,k:.042,c:new V(),propia:true,suya:true};}
+  const q=new THREE.Mesh(geoOrbeMini,matEnergia(o.tipo==='nucleo'?CNUC[o.base]||'#ffffff':COLOR[o.tipo]||'#ffffff'));return {obj:q,k:.036,c:new V(),propia:true};
+}
+const geoOrbeMini=new THREE.IcosahedronGeometry(1,3),_aE=new THREE.Euler(),_aQ=new THREE.Quaternion();
+function quitarMini(i){const M=AN.mini[i];if(!M)return;AN.mini[i]=null;if(M.propia){scene.remove(M.obj);if(M.suya)M.obj.material.dispose();}else{if(M.a.peso)M.a.peso.quieta=false;M.obj.scale.setScalar(1);if(M.a.funda===MOCHILA)M.obj.visible=false;}}
+function ponerMinis(k){
+  inv.forEach((o,i)=>{let M=AN.mini[i];if(M&&M.de!==o){quitarMini(i);M=null;}if(!o||k<.05){if(M)quitarMini(i);return;}if(!M){M=AN.mini[i]={...miniDe(o),de:o};if(M.propia)scene.add(M.obj);}
+    const C=AN.cen[i],S=AN.va[i],e=M.k*k*(AN.cual===i?1.14:1);M.obj.visible=true;M.obj.scale.setScalar(e);
+    M.obj.quaternion.copy(C.q).multiply(_aQ.setFromEuler(_aE.set(S.x.x+.12,(M.lado?Math.PI/2:0)+.25,S.z.x,'YXZ')));M.obj.position.copy(M.c).multiplyScalar(-e).applyQuaternion(M.obj.quaternion).add(C.p).addScaledVector(C.n,.030).add(_aA.set(0,CARTA.h*.20*k,0).applyQuaternion(C.q));
+    if(M.a){const P=M.a.peso;if(P){P.quieta=true;P.C[1].copy(P.C[0]);P.C[2].copy(P.C[0]);} /* sin correa: taparía el texto */M.a.vel.set(0,0,0);if(M.obj.userData.p12)nivelP12(M.obj,true);}});
+}
+const _aA=new V(),_aB=new V();
+function abrirAnillo(m){if(bloqueado())return avisaBloqueo();AN.on=true;AN.t=0;AN.quieto=0;AN.cual=AN.elige=-1;AN.mano=m;AN.yaw=giroCuerpo();AN.dentro.clear();AN.nuevo=true;son('abre',null,.8);pulso(m,.35,40);}
+function cerrarAnillo(mudo){if(!AN.on)return;AN.on=false;AN.cual=-1;if(!mudo)son('cierra',null,.7);}
+const tocarB=m=>AN.on?cerrarAnillo():abrirAnillo(m);
+// ---- Guardar, sacar y cambiar ----
+const conNucleos=()=>typeof ponerNucleo==='function';
+function loDeMano(m){return m.arma?{tipo:'arma',a:m.arma}:m.poder?{tipo:m.poder,listo:m.listo}:conNucleos()&&m.nuc?{tipo:'nucleo',base:m.nuc.base,pulsos:m.nuc.pulsos,bebe:m.nuc.bebe}:null;}
+function guardarArma(a){a.dueno=null;a.funda=MOCHILA;a.re=null;a.quieto=a.flota=false;a.vel.set(0,0,0);a.patada=0;a.obj.visible=false;}
+function dejaMano(m,o){if(o.tipo==='arma'){const a=m.arma;vaciarMano(m);guardarArma(a);}else if(o.tipo==='nucleo')ponerNucleo(m,null);else soltarPoder(m);}
+function aMano(m,o){if(o.tipo==='arma'){const a=o.a;a.obj.scale.setScalar(1);a.obj.visible=true;a.obj.position.copy(posMano(m));tomar(m,a);}else if(o.tipo==='nucleo')ponerNucleo(m,{base:o.base,pulsos:o.pulsos,bebe:o.bebe});else cargarPoder(m,{tipo:o.tipo,listo:o.listo,obj:{}});}
+function usarCasilla(m,i){ // devuelve si pasó algo
+  let o=inv[i];const no=t=>{avisar(t);son('error');pulso(m,.3,40);return false;};if(m.disco||m.habOn||m.lleva||m.jalaC||m.apoyo||m.ing)return no('Esa mano está ocupada');
+  if(m.arma?.tipo==='tabla'&&tabla.t>0)return no('Bájate de la tabla primero');
+  if(o?.tipo==='fruta'){if(vida>=250)return no('Ya tienes la vida completa');inv[i]=null;curar(60);son('bebe');pulso(m,.5,60);marcador();return true;}
+  // el núcleo vive en la muñeca: se cambia con su casilla sin soltar lo que llevas en la mano
+  if(o?.tipo==='nucleo'){if(!conNucleos())return no('Este núcleo todavía no se puede usar');const q=m.nuc?{tipo:'nucleo',base:m.nuc.base,pulsos:m.nuc.pulsos,bebe:m.nuc.bebe}:null;quitarMini(i);inv[i]=q;aMano(m,o);son('toma');pulso(m,.6,60);marcador();return true;}
+  const h=loDeMano(m);if(!h&&!o)return no('Esa casilla está libre');if(h?.tipo==='nucleo'&&o){aMano(m,(quitarMini(i),inv[i]=null,o));son('toma');pulso(m,.6,60);marcador();return true;}
+  quitarMini(i);inv[i]=null;if(h)dejaMano(m,h);if(o)aMano(m,o);inv[i]=h;sel=i;son(o?'toma':'guarda');pulso(m,.6,60);if(h&&!o)avisar('Guardado: '+fichaInv(h).n);marcador();return true;
+}
+function tirarCasilla(i){const o=inv[i];if(!o)return;quitarMini(i);inv[i]=null;if(o.tipo==='arma'){const a=o.a;a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);a.obj.position.copy(delante(.6)).setY(cabeza().y-.3);a.vel.set(0,1,0);}marcador();}
+// Si un arma guardada se fue por otro lado (ronda nueva, caída, otro jugador), su casilla queda libre
+function revisarInv(){let c=false;inv.forEach((o,i)=>{if(o?.tipo==='arma'&&(o.a.funda!==MOCHILA||o.a.ajeno!=null||!armas.includes(o.a))){quitarMini(i);inv[i]=null;c=true;}});for(const a of armas)if(a.funda===MOCHILA&&!inv.some(o=>o?.a===a)){a.funda=0;a.obj.visible=true;a.obj.scale.setScalar(1);}if(c)marcador();}
+function pasoAnillo(dt){
+  if(dt<=0)return;revisarInv();const C=CARTA;if(AN.on&&(muerto>0||panel.g.visible||rueda.m||bloqueado()))cerrarAnillo(true);
+  const k=AN.ab.paso(AN.on?1:0,dt);AN.m.visible=k>.03;if(!AN.m.visible){if(AN.mini.some(Boolean))AN.mini.forEach((_,i)=>quitarMini(i));return;}
+  AN.t+=dt;AN.quieto+=dt;const c=cabeza(),g=giroCuerpo();if(AN.nuevo){AN.nuevo=false;AN.ant=c.clone();AN.v.set(0,0,0);AN.vl.set(0,0,0);AN.r=C.r;const d=new V(0,-.35,-1).applyAxisAngle(ARRIBA,AN.yaw).normalize(),w=rayar(c,d,.62);if(w)AN.r=Math.max(.34,w.distance-.06);}
+  // va con el cuerpo: te sigue al instante y solo gira si te das la vuelta más de 50 grados
+  const le=giroCorto(g-AN.yaw);if(Math.abs(le)>.87)AN.yaw+=(le-.87*Math.sign(le))*(1-Math.exp(-dt*9));
+  _aA.copy(c).sub(AN.ant).divideScalar(dt).clampLength(0,20);AN.ant.copy(c);AN.v.lerp(_aA,1-Math.exp(-dt*14));AN.vl.lerp(AN.v,1-Math.exp(-dt*5));_aB.copy(AN.v).sub(AN.vl).applyAxisAngle(ARRIBA,-AN.yaw);
+  const pos=AN.m.geometry.attributes.position,B=AN.base;let cual=-1,mano=null,mj=.118;
+  for(let i=0;i<3;i++){const a=AN.yaw-(i-1)*C.an,q=AN.cen[i],S=AN.va[i];S.x.paso(THREE.MathUtils.clamp(-_aB.z*.10,-.30,.30),dt);S.z.paso(THREE.MathUtils.clamp(_aB.x*.10,-.30,.30),dt);
+    q.p.set(-Math.sin(a)*AN.r,C.y-.05*(1-k)+(i===1?.012:0),-Math.cos(a)*AN.r).add(c);q.q.setFromEuler(_aE.set(-.52,a,0,'YXZ'));q.n.set(0,0,1).applyQuaternion(q.q);
+    const s=Math.max(.001,k)*(AN.cual===i?1.05:1);for(let j=0;j<4;j++){const n=i*4+j;_aA.fromArray(B,n*3).multiplyScalar(s).applyQuaternion(q.q).add(q.p);pos.setXYZ(n,_aA.x,_aA.y,_aA.z);}
+    if(AN.on)for(const m of manos)if(m.pad){const d=posMano(m).addScaledVector(apunta(m),.05).distanceTo(q.p);if(d<mj){mj=d;cual=i;mano=m;}}}
+  pos.needsUpdate=true;if(cual!==AN.cual){AN.cual=cual;if(cual>=0){son('toque',null,.6);pulso(mano,.22,18);AN.quieto=0;}}
+  // tocar: la mano entra en la casilla. Si ya estaba dentro al abrir, primero tiene que salir
+  if(AN.on)for(const m of manos){let d=null;if(m.pad){const p=posMano(m).addScaledVector(apunta(m),.05);for(let i=0;i<3;i++){const q=AN.cen[i];_aA.copy(p).sub(q.p);const z=_aA.dot(q.n);_aA.applyQuaternion(_aQ.copy(q.q).invert());if(Math.abs(_aA.x)<C.w*.5&&Math.abs(_aA.y)<C.h*.5&&z<.030&&z>-.14)d=i;}}
+    const an=AN.dentro.has(m)?AN.dentro.get(m):d;AN.dentro.set(m,d);if(d!==null&&an===null&&AN.elige<0&&AN.t>.12&&usarCasilla(m,d)){AN.elige=d;AN.eT=TEMA.tiempo.elegir;}}
+  if(AN.elige>=0&&(AN.eT-=dt)<0){AN.elige=-1;if(AN.on)cerrarAnillo(true);}if(AN.on&&AN.quieto>8)cerrarAnillo();
+  pintarAnillo();ponerMinis(k);
+}
 

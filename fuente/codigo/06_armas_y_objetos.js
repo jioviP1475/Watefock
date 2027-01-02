@@ -50,9 +50,50 @@ function enMano(o,pos,q,lado,espada){
   o.quaternion.copy(q);
   o.position.set(-lado*.022,espada?0:.04,espada?-.028:-.045).applyQuaternion(q).add(pos);
 }
+// ---------- Peso de las armas: solo aspecto ----------
+// Correa y flexión van en el sombreador de la misma malla: no añaden llamadas de dibujo. El cañón, la mira y la zona de golpe salen de a.obj, que aquí no se toca.
+// de, a: dónde nace y dónde acaba la correa (sin «a», el extremo queda suelto). cae: cuánto cuelga. lado: cuánto se abre hacia fuera. flex: metros que puede doblarse la punta
+const PESO={
+  metralleta:{de:new V(0,.022,-.33),a:new V(0,.010,.262),cae:.30,lado:.085},escopeta:{de:new V(0,.012,-.52),a:new V(0,-.050,.285),cae:.30,lado:.085},cohete:{de:new V(0,.040,-.50),a:new V(0,.040,.24),cae:.34,lado:.10},
+  martillo:{de:ejeHoja.clone().multiplyScalar(-.088),cae:.17,flex:.035,r:.0060,largo:.84},espada:{de:ejeHoja.clone().multiplyScalar(-.108),cae:.14,flex:.014,r:.0022,largo:.92},camara:{de:new V(0,-.147,.008),cae:.15}
+};
+const GPESO=`attribute vec2 aCor;uniform vec3 uC[3],uDob,uEje;
+void peso(inout vec3 p,inout vec3 n){if(aCor.x<0.){float k=clamp(dot(p,uEje),0.,1.);p+=uDob*k*k;return;}
+  float u=aCor.x;vec3 t=normalize(mix(uC[1]-uC[0],uC[2]-uC[1],u)+vec3(0.,0.,1e-5)),s=vec3(1.,0.,0.)-t*t.x;s=normalize(length(s)<.05?vec3(0.,0.,1.)-t*t.z:s);p=mix(mix(uC[0],uC[1],u),mix(uC[1],uC[2],u),u)+s*aCor.y;n=normalize(cross(s,t))*(n.z<0.?-1.:1.);}
+`;
+const geosPeso=new Map();
+function geoPeso(g0,blender){
+  let g=geosPeso.get(g0);if(g)return g;g=new THREE.BufferGeometry();const n0=g0.attributes.position.count,N=12,V2=[],I=[];
+  for(const c of [1,-1])for(let i=0;i<=N;i++)for(const l of [-1,1])V2.push([i/N,l*.0075*(i===N||i===N-1?1.25:1),c]);
+  for(let c=0;c<2;c++)for(let i=0;i<N;i++){const a=n0+c*(N+1)*2+i*2;I.push(...(c?[a,a+2,a+1,a+1,a+2,a+3]:[a,a+1,a+2,a+1,a+3,a+2]));}
+  const n=n0+V2.length;for(const k in g0.attributes){const A=g0.attributes[k],z=A.itemSize,T=new A.array.constructor(n*z);T.set(A.array);const nor=A.normalized?127:1;
+    V2.forEach(([,,c],i)=>{const j=(n0+i)*z;if(k==='normal')T[j+2]=c*nor;else if(k==='tangent'){T[j]=nor;T[j+3]=nor;}else if(k==='uv'){T[j]=.6875*65535;T[j+1]=.15625*65535;}else if(k==='color'){T[j]=.016;T[j+1]=.014;T[j+2]=.017;}else if(k==='aFis'){T[j]=180;T[j+1]=.85;T[j+2]=0;}});g.setAttribute(k,new THREE.BufferAttribute(T,z,A.normalized));}
+  const C=new Float32Array(n*2).fill(-1);V2.forEach(([u,l],i)=>{C[(n0+i)*2]=u;C[(n0+i)*2+1]=l;});g.setAttribute('aCor',new THREE.BufferAttribute(C,2));
+  const b=g0.index?[...g0.index.array]:Array.from({length:n0},(_,i)=>i);g.setIndex([...b,...I]);g0.boundingSphere||g0.computeBoundingSphere();g.boundingSphere=g0.boundingSphere.clone();g.boundingSphere.radius+=.25;g.comun=true;geosPeso.set(g0,g);return g;
+}
+function ponerPeso(o,tipo){ // o: el modelo. Devuelve los valores que mueven la correa y la punta
+  const D=PESO[tipo],h=o.children.find(c=>c.isMesh)||o.children[0];if(!D||!h)return null;const ma=h.isMesh?[h]:h.children,U={uC:{value:[D.de.clone(),new V(),new V()]},uDob:{value:new V()},uEje:{value:D.flex?ejeHoja.clone().divideScalar(D.largo):new V()}},bl=!h.isMesh,m0=ma[0].material,m=new THREE.ShaderMaterial({uniforms:{...m0.uniforms,...U},defines:m0.defines,side:m0.side,vertexColors:m0.vertexColors,fragmentShader:m0.fragmentShader,
+    vertexShader:GPESO+(bl?m0.vertexShader.replace('vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;','vec3 p0=position,n0=normal;peso(p0,n0);vec4 w=modelMatrix*vec4(p0,1.);vP=w.xyz;vN=mat3(modelMatrix)*n0;'):m0.vertexShader.replace('void main(){vec4 p=vec4(position,1.);vec3 n=normal;','void main(){vec3 p0=position,n0=normal;peso(p0,n0);vec4 p=vec4(p0,1.);vec3 n=n0;'))});
+  m.color=m0.color;m.fis=m0.fis;for(const k of ma){k.geometry=geoPeso(k.geometry,bl);k.material=m;}
+  const P={D,C:U.uC.value,dob:U.uDob.value,o,lado:1,quieta:false};reposarPeso(P);return P;
+}
+// Como cuelga sin moverse: derecho hacia abajo
+function reposarPeso(P){const {D,C}=P;P.cor=null;C[0].copy(D.de);if(D.a){C[2].copy(D.a);C[1].copy(D.de).add(D.a).multiplyScalar(.5);C[1].y-=D.cae;C[1].x+=D.lado*P.lado;}else{C[1].copy(D.de).setY(D.de.y-D.cae*.5);C[2].copy(D.de).setY(D.de.y-D.cae);}P.dob.set(0,0,0);P.quieta=true;}
+const _pG=new V(),_pA=new V(),_pQ=new THREE.Quaternion(),_pW=new V();
+function pasoPeso(P,dt,lado){
+  if(dt<=0)return;const {D,C,o}=P,p=o.position;_pQ.copy(o.quaternion).invert();P.lado=lado;
+  if(!P.cor||P.ant.distanceToSquared(p)>4){P.cor=new MuelleV(C[D.a?1:2],2.7,.42);P.dm=new MuelleV(new V(),7,.35);P.ant=p.clone();P.v=new V();P.vl=new V();P.pu=new V();}
+  // aceleración aparente: lo que la mano le quita o le da al arma, medida en la punta
+  const eje=D.flex?_pW.copy(ejeHoja).multiplyScalar(D.largo):_pW.set(0,0,0);eje.applyQuaternion(o.quaternion).add(p);if(P.quieta){P.pu.copy(eje);P.quieta=false;}_pA.copy(eje).sub(P.pu).divideScalar(dt).clampLength(0,40);P.pu.copy(eje);P.ant.copy(p);
+  P.v.lerp(_pA,1-Math.exp(-40*dt));P.vl.lerp(P.v,1-Math.exp(-9*dt));_pA.copy(P.v).sub(P.vl).applyQuaternion(_pQ); // en ejes del arma
+  if(D.flex){_pG.copy(_pA).multiplyScalar(-D.r);_pG.addScaledVector(ejeHoja,-_pG.dot(ejeHoja)).clampLength(0,D.flex);P.dob.copy(P.dm.paso(_pG,dt)).clampLength(0,D.flex*1.3);}
+  _pG.set(0,-1,0).applyQuaternion(_pQ).multiplyScalar(D.cae).addScaledVector(_pA,-.020).clampLength(0,D.cae*1.08);
+  if(D.a){_pW.copy(D.de).add(D.a).multiplyScalar(.5).add(_pG);_pW.x+=D.lado*lado;C[1].copy(P.cor.paso(_pW,dt));}
+  else{_pW.copy(D.de).add(_pG);C[2].copy(P.cor.paso(_pW,dt)).sub(D.de).clampLength(0,D.cae*1.08).add(D.de);_pG.set(0,-1,0).applyQuaternion(_pQ);C[1].copy(D.de).add(C[2]).multiplyScalar(.5).addScaledVector(_pG,D.cae*.18);}
+}
 const P3=(t,p)=>[t,p.x,p.y,p.z];
 function crearArma(tipo,x,y,z){
-  const obj=modelo(tipo),a={obj,tipo,espada:tipo==='espada'||tipo==='martillo',vel:new V(),dueno:null,funda:0,casa:new V(x,y,z),patada:0,espera:0,punta:new V()};scene.add(obj);llenar(a);
+  const obj=modelo(tipo),a={obj,tipo,espada:tipo==='espada'||tipo==='martillo',vel:new V(),dueno:null,funda:0,casa:new V(x,y,z),patada:0,espera:0,punta:new V()};a.peso=ponerPeso(obj,tipo);scene.add(obj);llenar(a);
   if(tipo==='baston'){ // gema del elemento y medidor de maná en la vara
     const e=new THREE.Group();e.rotation.x=.55;a.gema=new THREE.Mesh(new THREE.OctahedronGeometry(.045),basico('#ff6a1a'));a.gema.position.z=-.98;
     a.barra=new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,.36,10).translate(0,.18,0),basico('#39d5ff'));a.barra.rotation.x=-Math.PI/2;a.barra.position.z=-.15;e.add(a.gema,a.barra);obj.add(e);
@@ -142,8 +183,8 @@ function marcador(){
   g.restore();
   if(disco.tiene)for(let i=0;i<3;i++){const on=i<disco.usos,x=424+i*28;g.beginPath();g.arc(x,139,9,0,7);g.lineWidth=4.5;g.strokeStyle=on?colorDisco():'#3a4468';g.stroke();if(on){g.beginPath();g.arc(x,139,2.6,0,7);g.fillStyle='#ffffff';g.fill();}} // cargas del disco
   inv.forEach((o,i)=>{
-    const x=6+i*169,c=o?(COLOR[o.tipo]||'#e8334f'):'#39426a',s=i===sel;caja(x,170,162,50,13,s?'#1d2750e0':'#0b1022b8');if(s){g.lineWidth=3.5;g.strokeStyle='#e9f1ff';redondo(g,x+2,172,158,46,12);g.stroke();}
-    if(o){g.fillStyle=c;g.beginPath();g.arc(x+22,195,8,0,7);g.fill();}g.textAlign='center';g.fillStyle=o?'#ffffff':'#7482ae';escribir(g,o?NOMBRE[o.tipo]:'Libre',x+(o?92:81),o?.listo?187:196,o?120:140,21);
+    const x=6+i*169,c=o?fichaInv(o).c:'#39426a',s=i===sel;caja(x,170,162,50,13,s?'#1d2750e0':'#0b1022b8');if(s){g.lineWidth=3.5;g.strokeStyle='#e9f1ff';redondo(g,x+2,172,158,46,12);g.stroke();}
+    if(o){g.fillStyle=c;g.beginPath();g.arc(x+22,195,8,0,7);g.fill();}g.textAlign='center';g.fillStyle=o?'#ffffff':'#7482ae';escribir(g,o?fichaInv(o).n:'Libre',x+(o?92:81),o?.listo?187:196,o?120:140,21);
     if(o?.listo){g.fillStyle='#ffe27a';escribir(g,'LISTO',x+92,208,120,15);}
   });
   if(aviso){ // un aviso largo va en dos líneas, con la letra igual de grande
@@ -198,7 +239,7 @@ function objetos(dt){
     if(bot)herirBot(bot,b.dano||25);
     if(b.hostil&&daEnBot(b,linea,limite,.45)){b.vida=-1;}
     b.obj.position.add(paso);b.obj.lookAt(b.obj.position.clone().add(b.vel));
-    if(limite<largo&&!d&&!herido&&!bot){son('bala_muro',muro.point);impactoBala(muro,b.vel);if(b.fuego&&brasaT<relojJuego){brasaT=relojJuego+1.1;crearZona('fuego',suelo(muro.point.clone().setY(muro.point.y+.1)),1.3);}}
+    if(limite<largo&&!d&&!herido&&!bot){son('bala_muro',muro.point);impactoBala(muro,b.vel);sacudirCaja(muro.caja,muro.point,b.vel,.30);if(b.fuego&&brasaT<relojJuego){brasaT=relojJuego+1.1;crearZona('fuego',suelo(muro.point.clone().setY(muro.point.y+.1)),1.3);}}
     if(d||herido||bot||limite<largo||b.vida<0){scene.remove(b.obj);balas.splice(i,1);}
   }
   const t=performance.now()/1000;
@@ -210,6 +251,7 @@ function objetos(dt){
       enMano(a.obj,posMano(a.dueno),q,a.dueno.lado==='left'?-1:1,a.espada);
       if(a.espada){if(a.seg)dosManos(a,dt);else a.obj.quaternion.copy(antes.slerp(q,1-Math.exp(-30*dt)));tajo(a,dt);}
       else{if(a.seg)dosManos(a,dt);a.obj.rotateX(a.patada*.8);a.obj.translateZ(Math.min(.05,a.patada*.075));if(a.re){const F=FUEGO[a.tipo],u=a.tipo==='escopeta'?1:Math.sin(Math.PI*Math.min(1,a.re.t/F.rap));a.obj.rotateZ((a.dueno.lado==='left'?-1:1)*.5*u);a.obj.rotateX(.28*u);}}
+    }else if(a.funda===MOCHILA){if(!AN.m.visible){a.obj.visible=false;a.obj.position.copy(ojosO).y-=.5;}
     }else if(a.funda){
       a.obj.position.copy(cadera(a.funda));a.obj.rotation.set(-Math.PI/2,0,0);
     }else if(a.flota){ // copia puesta en el aire: se queda como la dejaron
